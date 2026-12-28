@@ -1,0 +1,79 @@
+import numpy as np
+import pytest
+from scipy.stats import multivariate_normal, norm
+
+from anomdrift.forecast import log_scores, real_time_scores
+from anomdrift.model import Hyper
+from anomdrift.panel import Panel
+from anomdrift.simulate import Design, block_noise, draw
+
+DESIGN = Design(
+    start=np.array([1963, 1963, 1970, 1975, 1963, 1980]),
+    sample_end=np.array([1980, 1985, 1984, 1990, 1988, 1991]),
+    published=np.array([1983, 1987, 1990, 1992, 1991, 1993]),
+    cluster=np.array([0, 0, 1, 1, 2, 3]),
+    first_year=1963,
+    last_year=1996,
+)
+HYPER = Hyper(0.002, 0.003, 0.005, 0.1, 0.2, 0.5)
+
+
+def simulated(seed=0):
+    noise = block_noise(DESIGN.cluster, 0.4, 0.05)
+    return draw(DESIGN, HYPER, 0.15, noise, np.random.default_rng(seed))[0]
+
+
+RULES = {"drift": lambda *_: HYPER, "static": lambda *_: HYPER.static()}
+
+
+def test_log_scores_match_scipy():
+    rng = np.random.default_rng(0)
+    a = rng.normal(size=(3, 3))
+    cov, mean, y = a @ a.T + np.eye(3), rng.normal(size=3), rng.normal(size=3)
+    joint, marginal = log_scores(y, mean, cov)
+    assert joint == pytest.approx(multivariate_normal(mean, cov).logpdf(y) / 3)
+    assert marginal == pytest.approx(norm(mean, np.sqrt(np.diag(cov))).logpdf(y).mean())
+
+
+def test_only_published_anomalies_are_scored():
+    scores = real_time_scores(simulated(), RULES, 1988, 1995)["drift"]
+    by_year = {s.year: s.count for s in scores}
+    assert by_year == {y: int((DESIGN.published < y).sum()) for y in range(1988, 1996)}
+    assert len(scores) == 8 * 12
+
+
+def test_forecasts_do_not_use_the_future():
+    """Rewriting every return from a date onward leaves all earlier scores bit-identical."""
+    panel = simulated()
+    cut = np.flatnonzero(panel.year == 1992)[5]
+    y = panel.y.copy()
+    y[cut:] = np.where(np.isnan(y[cut:]), np.nan, 100.0)
+    altered = Panel(y, panel.year, panel.sample_end, panel.published, panel.cluster)
+    before = real_time_scores(panel, RULES, 1990, 1993)
+    after = real_time_scores(altered, RULES, 1990, 1993)
+    for name in RULES:
+        assert before[name][: 2 * 12 + 5] == after[name][: 2 * 12 + 5]
+        assert before[name][2 * 12 + 5] != after[name][2 * 12 + 5]
+
+
+def test_unpublished_anomalies_do_not_leak():
+    """Rewriting the history of an anomaly before its publication changes nothing until then."""
+    panel = simulated()
+    y = panel.y.copy()
+    y[panel.year < 1993, 5] *= -30.0
+    altered = Panel(y, panel.year, panel.sample_end, panel.published, panel.cluster)
+    before = real_time_scores(panel, RULES, 1990, 1994)["drift"]
+    after = real_time_scores(altered, RULES, 1990, 1994)["drift"]
+    assert [s for s in before if s.year <= 1993] == [s for s in after if s.year <= 1993]
+    assert before[-1] != after[-1]
+
+
+def test_scaling_a_return_shifts_every_log_score_equally():
+    """Score differences are the same for raw and for volatility-scaled returns."""
+    rng = np.random.default_rng(2)
+    y, scale = rng.normal(size=3), np.array([0.02, 0.05, 0.03])
+    one, two = (np.zeros(3), np.eye(3)), (np.full(3, 0.1), 1.2 * np.eye(3))
+    d = np.diag(scale)
+    raw = [log_scores(scale * y, scale * m, d @ c @ d) for m, c in (one, two)]
+    scaled = [log_scores(y, m, c) for m, c in (one, two)]
+    np.testing.assert_allclose(np.subtract(*raw), np.subtract(*scaled), atol=1e-12)
