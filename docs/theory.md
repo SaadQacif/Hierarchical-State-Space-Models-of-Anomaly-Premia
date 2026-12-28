@@ -78,11 +78,29 @@ G = \frac12\sum_j\left[\log\frac{1+P^s_j}{1+P^d_j} + \frac{1+R^s_j}{1+P^s_j} - 1
 
 *Proof.* In the eigenbasis the monthly noise has unit variance and modes are independent, and the Jacobian of the change of basis cancels in the difference. For each mode the predictive density is Gaussian with variance $`1+P`$, the expected squared error is $`1+P^d_j`$ for the drifting forecaster, whose model is correct, and $`1+R^s_j`$ for the static one. Taking expectations of the log densities gives the bracket. It is an expected Kullback-Leibler divergence, hence not negative. $`\square`$
 
-The gain is small in absolute terms because one month of returns is noisy. The table in `docs/simulation_study.md` evaluates it at the dimensions of the real panel.
+If the forecast month carries a loading $`h`$ while the history carries one, $`P^s_j`$, $`P^d_j`$ and $`R^s_j`$ are each multiplied by $`h^2`$. After a haircut of 58 percent the factor is $`0.42^2 \approx 0.18`$, so the value of tracking an anomaly falls much faster than its return does. The table in `docs/simulation_study.md` evaluates the gain at the dimensions of the real panel.
 
 Tests: `test_modes_split_a_balanced_panel_into_scalar_models`, `test_information_is_the_variance_of_the_score`, `test_information_approaches_its_fourth_power_law`, `test_expected_gain_matches_simulation`.
 
-## 4. No information from the future
+## 4. The slope of realised returns on forecast revisions
+
+A log score difference mixes two questions: whether the drifting forecast contains information that the static one lacks, and whether using it in full lowers the error. One regression slope separates them. Let $`m^s_t`$ and $`m^d_t`$ be the static and drifting forecasts of $`y_t`$, $`d_t = m^d_t - m^s_t`$ and $`e_t = y_t - m^s_t`$. Define
+
+```math
+\hat\beta = \frac{\sum_t d_t^\top C_t^{-1} e_t}{\sum_t d_t^\top C_t^{-1} d_t}, \qquad B = \sum_t d_t^\top C_t^{-1} d_t .
+```
+
+**Proposition 5.** (i) The drifting forecast has the lower $`C^{-1}`$-weighted squared error over the evaluation months if and only if $`\hat\beta > \tfrac12`$. (ii) If the static forecast is the conditional mean of $`y_t`$, each term of the numerator has conditional mean zero. If the drifting forecast is the conditional mean, each term of the numerator has conditional mean $`d_t^\top C_t^{-1} d_t`$, so that $`\hat\beta`$ is centred on one. (iii) Suppose the drifting forecast is the conditional mean, the conditional covariance of $`y_t`$ is $`C_t`$, and the revisions are treated as given. Then the $`z`$ statistic for $`\beta = 0`$ is centred on $`\sqrt B`$ and the one for $`\beta = \tfrac12`$, which is the comparison of weighted errors, on $`\tfrac12\sqrt B`$.
+
+*Proof.* For (i), $`(y_t - m^d_t) = e_t - d_t`$, so the static weighted error minus the drifting one is $`\sum_t (2d_t^\top C_t^{-1}e_t - d_t^\top C_t^{-1}d_t) = 2B(\hat\beta - \tfrac12)`$. For (ii), $`d_t`$ and $`C_t`$ are functions of the past, and the conditional mean of $`e_t`$ is zero in the first case and $`d_t`$ in the second. For (iii), $`\sum_t d_t^\top C_t^{-1}e_t`$ then has mean $`B`$ and variance $`B`$, and $`\hat\beta`$ has standard deviation $`1/\sqrt B`$ around one. $`\square`$
+
+A test of equal accuracy between nested forecasts therefore has half the $`z`$ statistic of a test for added information. The point is that of Clark and West (2007), here in a form where the slope itself has a scale: zero means that forecast revisions carry nothing, one means that they come true on average, and one half is where using them in full breaks even. The quantity $`B`$ does not involve the outcomes of the month it scores, and $`1/\sqrt B`$ says how sharp the test can be.
+
+In the data the conditional covariance is $`C_t`$ plus posterior variance, noise has heavy tails and $`C_t`$ is estimated, so (iii) is a guide to design and not the basis of inference. Intervals come from a block bootstrap of $`d_t^\top C_t^{-1}e_t - \beta_0\, d_t^\top C_t^{-1}d_t`$.
+
+Test: `test_slope_terms_are_the_change_in_weighted_error`.
+
+## 5. No information from the future
 
 The forecast for month $`t`$ of year $`a`$ uses the returns of anomalies published in or before year $`a-1`$, through month $`t-1`$, a noise covariance and hyperparameters computed on the first of January of year $`a`$, and publication metadata of those same anomalies. This holds by construction. It is tested in two ways: rewriting every return from a date onward leaves all earlier scores bit-identical, and rewriting the history of an anomaly that is not yet published changes nothing before its publication.
 
@@ -90,7 +108,7 @@ One channel cannot be closed. The data are today's reconstruction of each anomal
 
 Tests: `test_forecasts_do_not_use_the_future`, `test_unpublished_anomalies_do_not_leak`.
 
-## 5. What is not identified or not proved
+## 6. What is not identified or not proved
 
 The market-wide variance $`v_g`$ belongs to a single path, and with $`\gamma = 0`$ it is not identified at all, since $`\mu`$ absorbs the only draw. It is tied to $`v_c`$ in the primary model, and the cases $`v_g = 0`$ and $`v_g`$ free are ablations.
 

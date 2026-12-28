@@ -38,11 +38,11 @@ def drift_information_limit(signal: np.ndarray, years: int) -> float:
     return years**4 / 45.0 * float(np.sum((np.atleast_1d(signal) / YEAR_NOISE) ** 2))
 
 
-def expected_gain(signal: np.ndarray, gamma: float, years: int) -> float:
+def expected_gain(signal: np.ndarray, gamma: float, years: int, loading: float = 1.0) -> float:
     """Expected joint log score of the true drifting forecaster minus the static one.
 
     Both know the variances. The value is for the first month after ``years`` of history and is
-    summed over modes.
+    summed over modes. The history has loading one and the forecast month has ``loading``.
     """
     d = _distance(years)
     ahead = np.exp(-gamma * np.arange(years, 0, -1))
@@ -56,6 +56,7 @@ def expected_gain(signal: np.ndarray, gamma: float, years: int) -> float:
         weight = np.full(years, s / (years * s + YEAR_NOISE))
         claimed = s * YEAR_NOISE / (years * s + YEAR_NOISE)
         actual = s - 2.0 * weight @ cross + weight @ omega @ weight
+        drifting, claimed, actual = (loading**2 * x for x in (drifting, claimed, actual))
         total += 0.5 * (
             np.log((claimed + 1.0) / (drifting + 1.0)) + (actual + 1.0) / (claimed + 1.0) - 1.0
         )

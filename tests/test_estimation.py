@@ -3,7 +3,7 @@ import pytest
 from scipy.stats import chi2
 
 from anomdrift.fit import fit
-from anomdrift.inference import moving_block_bootstrap
+from anomdrift.inference import moving_block_bootstrap, slope_interval
 from anomdrift.metadata import cluster_codes
 from anomdrift.model import Filter, Hyper, run
 from anomdrift.noise import noise_covariance, pooled_covariance
@@ -89,3 +89,21 @@ def test_block_bootstrap_of_a_constant_is_a_point():
 
 def test_uncategorised_anomalies_stand_alone():
     assert cluster_codes(["value", "other", "value", "other"]) == [0, 1, 0, 2]
+
+
+def test_slope_interval_covers_and_agrees_with_the_mean_test():
+    rng = np.random.default_rng(7)
+    hits, reps = 0, 300
+    for _ in range(reps):
+        square = rng.chisquare(4, 132) / 4
+        cross = 0.7 * square + rng.normal(size=132)
+        ci = slope_interval(cross, square, 6, 400, np.random.default_rng(1))
+        plain = moving_block_bootstrap(cross, 6, 400, np.random.default_rng(1))
+        assert (ci.low > 0) == (plain.low > 0)
+        hits += ci.low <= 0.7 <= ci.high
+    assert 0.88 <= hits / reps <= 0.98
+
+
+def test_slope_interval_rejects_identical_forecasts():
+    with pytest.raises(ValueError):
+        slope_interval(np.zeros(24), np.zeros(24), 6, 10, np.random.default_rng(0))

@@ -65,7 +65,8 @@ def test_information_approaches_its_fourth_power_law():
     assert abs(ratio[2] - 1) < abs(ratio[1] - 1) < abs(ratio[0] - 1)
 
 
-def test_expected_gain_matches_simulation():
+@pytest.mark.parametrize("loading", [1.0, 0.42])
+def test_expected_gain_matches_simulation(loading):
     s, gamma, years = 0.02, 0.1, 40
     rng = np.random.default_rng(2)
     reps = 200_000
@@ -75,18 +76,18 @@ def test_expected_gain_matches_simulation():
     for a in range(1, years + 1):
         z[:, a] = phi * z[:, a - 1] + rng.normal(0, np.sqrt(s * (1 - phi**2)), reps)
     x = z[:, :-1] + rng.normal(0, np.sqrt(YEAR_NOISE), (reps, years))
-    y = z[:, -1] + rng.normal(size=reps)
+    y = loading * z[:, -1] + rng.normal(size=reps)
     out = {}
     for name, g in (("drift", gamma), ("static", 0.0)):
         d = np.abs(np.subtract.outer(np.arange(years), np.arange(years)))
         omega = s * np.exp(-g * d) + YEAR_NOISE * np.eye(years)
-        cross = s * np.exp(-g * np.arange(years, 0, -1))
+        cross = loading * s * np.exp(-g * np.arange(years, 0, -1))
         w = np.linalg.solve(omega, cross)
-        var = s - w @ cross + 1.0
+        var = loading**2 * s - w @ cross + 1.0
         out[name] = -0.5 * (np.log(var) + (y - x @ w) ** 2 / var)
     diff = out["drift"] - out["static"]
     se = diff.std() / np.sqrt(reps)
-    assert diff.mean() == pytest.approx(expected_gain(s, gamma, years), abs=4 * se)
+    assert diff.mean() == pytest.approx(expected_gain(s, gamma, years, loading), abs=4 * se)
 
 
 def test_expected_gain_vanishes_without_drift_and_is_never_negative():

@@ -15,7 +15,12 @@ from anomdrift.panel import Panel, blocks
 
 @dataclass(frozen=True)
 class Score:
-    """Scores of one month. ``joint`` and ``marginal`` are log densities per anomaly."""
+    """Scores of one month, all per anomaly.
+
+    ``joint`` and ``marginal`` are log densities. With d the forecast minus the reference
+    forecast, e the error of the reference and C the noise covariance, ``cross`` is d' C^-1 e and
+    ``square`` is d' C^-1 d (docs/theory.md, Section 4).
+    """
 
     year: int
     month: int
@@ -23,6 +28,8 @@ class Score:
     joint: float
     marginal: float
     squared_error: float
+    cross: float
+    square: float
 
 
 def log_scores(y: np.ndarray, mean: np.ndarray, cov: np.ndarray) -> tuple[float, float]:
@@ -39,7 +46,11 @@ HyperRule = Callable[[int, Panel, np.ndarray], Hyper]
 
 
 def real_time_scores(
-    panel: Panel, rules: dict[str, HyperRule], first_year: int, last_year: int
+    panel: Panel,
+    rules: dict[str, HyperRule],
+    first_year: int,
+    last_year: int,
+    reference: str = "static",
 ) -> dict[str, list[Score]]:
     """Score every rule on the anomalies already published, year by year.
 
@@ -48,6 +59,7 @@ def real_time_scores(
     predicted, scored and only then used to update the state.
     """
     out: dict[str, list[Score]] = {name: [] for name in rules}
+    order = [reference, *(name for name in rules if name != reference)]
     for year in range(first_year, last_year + 1):
         known = panel.known_at(year)
         noise = noise_covariance(known)
@@ -61,8 +73,9 @@ def real_time_scores(
             known.published,
             known.cluster,
         )
-        for name, rule in rules.items():
-            filt = Filter(rule(year, known, noise), known.cluster, noise)
+        base: dict[int, np.ndarray] = {}
+        for name in order:
+            filt = Filter(rules[name](year, known, noise), known.cluster, noise)
             run(filt, history)
             filt.next_year(year - int(known.year[-1]))
             for t in range(rows.size):
@@ -77,9 +90,17 @@ def real_time_scores(
                 if block.present.size == 0:
                     continue
                 mean, cov = filt.predict(block.present, block.stage)
-                cov = cov + noise[np.ix_(block.present, block.present)]
+                own = noise[np.ix_(block.present, block.present)]
+                cov = cov + own
+                if name == reference:
+                    base[t] = mean
+                move = mean - base[t]
+                weighted = np.linalg.solve(own, move)
                 joint, marginal = log_scores(block.mean, mean, cov)
                 error = float(np.mean((block.mean - mean) ** 2))
-                out[name].append(Score(year, t + 1, block.present.size, joint, marginal, error))
+                n = block.present.size
+                cross = float(weighted @ (block.mean - base[t])) / n
+                square = float(weighted @ move) / n
+                out[name].append(Score(year, t + 1, n, joint, marginal, error, cross, square))
                 filt.update(block)
     return out

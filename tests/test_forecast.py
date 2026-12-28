@@ -3,8 +3,8 @@ import pytest
 from scipy.stats import multivariate_normal, norm
 
 from anomdrift.forecast import log_scores, real_time_scores
-from anomdrift.model import Hyper
-from anomdrift.panel import Panel
+from anomdrift.model import Filter, Hyper, run
+from anomdrift.panel import Panel, blocks
 from anomdrift.simulate import Design, block_noise, draw
 
 DESIGN = Design(
@@ -77,3 +77,24 @@ def test_scaling_a_return_shifts_every_log_score_equally():
     raw = [log_scores(scale * y, scale * m, d @ c @ d) for m, c in (one, two)]
     scaled = [log_scores(y, m, c) for m, c in (one, two)]
     np.testing.assert_allclose(np.subtract(*raw), np.subtract(*scaled), atol=1e-12)
+
+
+def test_slope_terms_are_the_change_in_weighted_error():
+    """cross - square / 2 is half the drop in weighted squared error, so slope > 1/2 is a gain."""
+    from anomdrift.noise import noise_covariance
+
+    panel = simulated(1)
+    score = real_time_scores(panel, RULES, 1990, 1990)["drift"][0]
+    known = panel.known_at(1990)
+    noise = noise_covariance(known)
+    y = panel.y[np.flatnonzero(panel.year == 1990)[0], DESIGN.published < 1990]
+    losses = []
+    for name in ("static", "drift"):
+        filt = Filter(RULES[name](), known.cluster, noise)
+        run(filt, blocks(known))
+        filt.next_year()
+        mean, _ = filt.predict(np.arange(y.size), np.full(y.size, 2))
+        losses.append((y - mean) @ np.linalg.solve(noise, y - mean) / y.size)
+    assert score.cross - score.square / 2 == pytest.approx((losses[0] - losses[1]) / 2)
+    reference = real_time_scores(panel, RULES, 1990, 1990)["static"][0]
+    assert reference.cross == reference.square == 0.0
