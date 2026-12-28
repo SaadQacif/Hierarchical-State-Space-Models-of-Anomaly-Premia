@@ -12,15 +12,15 @@ import json
 from pathlib import Path
 
 import numpy as np
-from simulation_study import ACROSS, CELLS, MU, WITHIN, truth
 
 from anomdrift.fit import drift_profile, fit_nested
 from anomdrift.metadata import signal_doc
 from anomdrift.model import Filter, Hyper, run
 from anomdrift.noise import estimate_noise
 from anomdrift.panel import blocks
+from anomdrift.processes import Process, generate
 from anomdrift.reference import square_root_run
-from anomdrift.simulate import Design, block_noise, draw
+from anomdrift.simulate import Design
 
 STARTS = (0.001, 0.01, 0.03, 0.1, 0.3, 1.0)
 GRID = np.array([0.0, 0.002, 0.005, 0.01, 0.02, 0.035, 0.05, 0.07, 0.1, 0.2, 0.5, 1.0, 3.0])
@@ -35,12 +35,15 @@ HYPERS = {
 }
 
 
-def synthetic(cell: str, rep: int, design: Design):
-    _, tail, common, stream = CELLS[cell]
-    rng = np.random.default_rng([20261228, 400, stream, rep])
-    noise = block_noise(design.cluster, WITHIN, ACROSS)
-    panel, _ = draw(design, truth(cell), MU, noise, rng, tail, common)
-    known = panel.known_at(2015)
+PROCESSES = {
+    "no drift, turbulent": Process("", sizes="turbulent"),
+    "half-life 20, turbulent": Process("", 20.0, True, sizes="turbulent"),
+}
+
+
+def synthetic(name: str, rep: int, design: Design):
+    rng = np.random.default_rng([20261229, 400, list(PROCESSES).index(name), rep])
+    known = generate(PROCESSES[name], design, rng).known_at(2015)
     found = estimate_noise(known)
     return known.weighted(found.weight), found.cov
 
@@ -48,9 +51,9 @@ def synthetic(cell: str, rep: int, design: Design):
 def optimiser(panel, cov) -> dict:
     fits = [fit_nested(panel, cov, starts=(s,)) for s in STARTS]
     values = np.array([f.drifting.log_likelihood for f in fits])
-    usual = fit_nested(panel, cov, starts=(0.1,))
+    usual = fit_nested(panel, cov, starts=(0.03,))
     rate = usual.drifting.hyper.gamma
-    rates = np.sort(np.append(GRID, rate))
+    rates = np.unique(np.append(GRID, rate))
     profile = drift_profile(panel, cov, rates)
     top = max(values.max(), usual.drifting.log_likelihood)
     inside = rates[profile > profile.max() - 1.92]
@@ -113,7 +116,7 @@ def main() -> None:
     design = Design.from_metadata(signal_doc())
     record: dict[str, list | dict] = {"optimiser": []}
     path = Path("results/numerics.json")
-    for cell in ("static_t5", "drift20_t5"):
+    for cell in PROCESSES:
         for rep in range(args.panels):
             panel, cov = synthetic(cell, rep, design)
             if "filter" not in record:

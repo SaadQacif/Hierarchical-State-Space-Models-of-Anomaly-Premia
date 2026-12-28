@@ -2,7 +2,7 @@
 
 This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. No real return has been used for anything reported here.
 
-Last updated on 28 December 2026, after the first three phases of the work plan at the end.
+Last updated on 28 December 2026, during the fourth phase of the work plan at the end.
 
 ## Summary
 
@@ -17,14 +17,17 @@ Last updated on 28 December 2026, after the first three phases of the work plan 
 | 7 | Non-finite hyperparameters and invalid weights accepted | medium | corrected |
 | 8 | Fourth-power law for the information stated without its conditions | medium | corrected |
 | 9 | Market-wide variance described as unidentified | medium | corrected |
-| 10 | Haircuts open to a reading as selection or as causal effects | medium | corrected in the text, not simulated |
+| 10 | Haircuts open to a reading as selection or as causal effects | medium | corrected in the text, simulation running |
 | 11 | Plug-in criterion described as an exact likelihood | medium | corrected |
 | 12 | Static model not guaranteed to be nested in the numerical optimum | medium | corrected |
 | 13 | No control of error across the four hypotheses | medium | corrected |
 | 14 | No independent check of the filter at full size | low | corrected |
 | 15 | Validity of the test under adaptive forecasts | medium | open, supported by simulation |
 | 16 | A search that starts at an optimum reported as not converged | low | corrected |
-| 17 | Too few synthetic panels to certify size, and none from a wrong model | medium | open, phase 4 |
+| 17 | Too few synthetic panels to certify size, and none from a wrong model | medium | study written, running |
+| 18 | Hyperparameters not estimated again each January in the simulations | medium | corrected |
+| 19 | Gradient of the criterion by finite differences | low | corrected |
+| 20 | Test of H4 specified and not implemented | medium | corrected, size being measured |
 
 ## Findings
 
@@ -92,7 +95,7 @@ Evidence: `test_the_common_variance_cannot_be_learned_without_drift`.
 
 ### 10. Meaning of the haircuts
 
-Section 7 of the notes states that the two haircuts are average proportional declines, derives the selection bias of a published mean under a $`t`$ hurdle, and shows that it depends strongly on the true mean, so a common haircut is not a selection model. Proposition 11 shows when a haircut can be told from a market-wide movement. Remaining: the effect of selection on the drift estimate has not been simulated. This belongs to phase 4.
+Section 7 of the notes states that the two haircuts are average proportional declines, derives the selection bias of a published mean under a $`t`$ hurdle, and shows that it depends strongly on the true mean, so a common haircut is not a selection model. Proposition 11 shows when a haircut can be told from a market-wide movement. The study of finding 17 has a process in which anomalies enter only if their $`t`$ statistic exceeds 1.96 and nothing decays, which will show what the two haircuts and the drift rate become under pure selection.
 
 Evidence: `test_selection_does_not_act_as_a_common_haircut`.
 
@@ -104,7 +107,7 @@ Section 1.2 now says that the maximised function is an exact likelihood for a gi
 
 A static optimum that is missed inflates the likelihood ratio. `fit_nested` starts the drifting search at the static optimum, repeats the static search from the drifting one, and falls back to a start at zero drift, so the drifting criterion cannot end below the static one. Each fit reports its remaining slope, the spread over starting points and the parameters on a bound, and `drift_profile` gives the criterion along the drift rate.
 
-Evidence: `test_drifting_optimum_is_never_below_the_static_one` and `results/numerics.json`. On eight full-size panels, four without drift and four with a half-life of 20 years, searches from six drift rates between 0.001 and 1 ended within 0.006 of each other in log density and within 0.0001 in the drift rate. A profile over 14 rates, which reaches the maximum by another route, had one peak on each panel and exceeded the reported optimum by at most 0.0001. Remaining: these are panels drawn from the model, and a real panel may have a less regular criterion.
+Evidence: `test_drifting_optimum_is_never_below_the_static_one` and `results/numerics.json`. On eight full-size panels, four without drift and four with a half-life of 20 years, searches from six drift rates between 0.001 and 1 ended within $`2\times10^{-5}`$ of each other in log density. A profile over 14 rates, which reaches the maximum by another route, had one peak on each panel and never exceeded the reported optimum by more than $`2\times10^{-7}`$. Remaining: these are panels drawn from the model, and a real panel may have a less regular criterion.
 
 ### 13. Several hypotheses
 
@@ -112,7 +115,7 @@ H4 is tested alone at 0.025 one-sided. H1, H2 and the six comparisons of H3 form
 
 ### 14. Independent implementations
 
-The compressed filter agrees with a density written out as one Gaussian vector on small panels and with a square-root filter that processes single months. At full size, 206 anomalies and 624 months, the two filters were compared for seven sets of hyperparameters, among them no drift, a rate of $`10^{-10}`$, the largest rate, variances of $`10^{-12}`$ and loadings of zero. Differences in the criterion agree to $`4\times10^{-10}`$, state means to $`2\times10^{-14}`$ and covariances to $`3\times10^{-14}`$ in relative norm. The subtractive update of the fast filter is therefore kept. It loses accuracy when the noise is nearly singular, with errors above $`10^{-4}`$ in the criterion at condition numbers beyond one million, which is why such a matrix is refused.
+The compressed filter agrees with a density written out as one Gaussian vector on small panels and with a square-root filter that processes single months. At full size, 206 anomalies and 624 months, the two filters were compared for seven sets of hyperparameters, among them no drift, a rate of $`10^{-10}`$, the largest rate, variances of $`10^{-12}`$ and loadings of zero. Differences in the criterion agree to $`4\times10^{-10}`$, state means to $`2\times10^{-13}`$ and covariances to $`4\times10^{-14}`$ in relative norm. The subtractive update of the fast filter is therefore kept. It loses accuracy when the noise is nearly singular, with errors above $`10^{-4}`$ in the criterion at condition numbers beyond one million, which is why such a matrix is refused.
 
 Evidence: `test_likelihood_equals_the_dense_gaussian_density`, `test_three_implementations_agree`, `test_fast_update_matches_the_square_root_filter_up_to_the_allowed_condition`, `results/numerics.json`.
 
@@ -128,11 +131,27 @@ Evidence: `test_drifting_optimum_is_never_below_the_static_one` requires converg
 
 ### 17. Reach of the simulation study
 
-The study with estimated hyperparameters has 40 to 80 panels per cell. That orders the cells but gives a standard error of up to 0.08 for a rate, so the size of H1 at the 2.5 percent level is certified only by the larger study with known hyperparameters (finding 2). All panels follow the fitted model apart from the tails of the noise. Both limits are the subject of phase 4.
+The study with estimated hyperparameters has 40 to 80 panels per cell. That orders the cells but gives a standard error of up to 0.08 for a rate, so the size of H1 at the 2.5 percent level is certified only by the larger study with known hyperparameters (finding 2). All panels follow the fitted model apart from the tails of the noise. Both limits are the subject of `scripts/process_study.py`. It runs the planned procedure from start to finish on seventeen processes: constant, slowly and rapidly drifting expected returns, breaks, a switching common premium, turbulent and persistent volatility, heavy tails by anomaly, switching correlations, months missing at random and missing because they were bad, publication selection, a decline that is gradual, weak dispersion and mixed drift rates. With 200 panels for each, a rejection rate of 0.025 has a standard error of 0.011 in one process and of 0.004 over the eight processes in which expected returns are constant and the static model is right or nearly so. That separates a test at its nominal level from one that rejects twice as often. Failed panels are recorded and counted.
+
+### 18. Yearly refits
+
+The empirical procedure estimates noise and hyperparameters again each January, while the first simulation study kept the values of 2015. `scripts/process_study.py` uses the same function for scoring as the empirical study will, with refits every January.
+
+### 19. Exact gradient
+
+The fits used finite differences of a criterion of order one thousand. The gradient is now computed exactly by one backward pass, and at zero drift the criterion has a closed form. A year with missing months is reduced to one average without loss (Proposition 1), so gaps no longer multiply the filter steps. A nested fit on 206 anomalies takes about 3 seconds in place of 18, and searches from six starting rates agree to $`2\times10^{-5}`$ in log density where they agreed to $`6\times10^{-3}`$.
+
+Evidence: `tests/test_criterion.py` compares the compressed criterion with the dense Gaussian density for random gaps, the gradient with differences for every parameter including on the bounds, and the closed form with the filter.
+
+### 20. Null distribution for H4
+
+`anomdrift.drift_test` draws null panels from the fitted static model and residual months, as described in Section 8 of `docs/theory.md`, and refits both models on each. While it was built, one error showed up and was removed. Residual months were drawn with replacement, and a year that received the same month twice looked as if it had a month without noise, which produced likelihood ratios in the thousands. No year now receives a month twice.
+
+Evidence: `tests/test_processes.py` checks that null panels keep dates, gaps and variances, that completed months have the estimated covariance, and that strong drift is found.
 
 ## Checks at the time of writing
 
-All 117 tests pass on Python 3.13.18, from the working copy and from a fresh clone, and the linter reports nothing. The continuous integration file is in the repository and has not run yet, since the repository is not hosted. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and 360 full panels were all run on the present code for the parts they use, and their tables are in `results`.
+All 152 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and 360 full panels were all run on the present code for the parts they use, and their tables are in `results`.
 
 ## Work plan
 
@@ -143,7 +162,7 @@ The order puts first what could overturn a later result. A phase is closed when 
 | 1 | Mathematics: slope, information, identification, criterion | 1 | done |
 | 2 | Inference: exact sets, choice of test, error control | 1 | done |
 | 3 | Missing data, eligibility, validation, numerics | 1 | done |
-| 4 | Simulation: 1,000 or more panels per cell on the 212 anomalies, wrong models (breaks, selection, volatility regimes, changing correlations), H4 with its simulated null, hyperparameters refitted each January | 2 | next |
+| 4 | Simulation: 200 panels for each of seventeen processes on the 212 anomalies, H4 with its simulated null, hyperparameters estimated again each January | 2 | running |
 | 5 | Literature: position against work since 2024, claims of novelty checked one by one | 3 | |
 | 6 | Data: release pinned by digest, transformations, missing-month report, no redistribution | 3 | |
 | 7 | The six simpler rules, each checked against a closed form or a second implementation | 3 | |
@@ -151,4 +170,4 @@ The order puts first what could overturn a later result. A phase is closed when 
 | 9 | Continuous integration, pinned environment, one command per table | 4 | |
 | 10 | Holdout, once, and the article | 5 | |
 
-Phase 4 comes before any real return is read. Its largest cost is refitting each January, about eleven times the present cost per panel, so the number of panels per cell will be set by the precision each question needs. The holdout from January 2015 stays closed until the preregistration is frozen.
+Phase 4 comes before any real return is read. The holdout from January 2015 stays closed until the preregistration is frozen.

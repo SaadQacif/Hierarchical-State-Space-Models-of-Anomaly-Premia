@@ -13,6 +13,8 @@ python -m pip install -e ".[dev]"
 python -m pytest
 python scripts/simulation_study.py --cell drift20 --first 0 --count 20
 python scripts/simulation_report.py
+python scripts/process_study.py --panels 200
+python scripts/process_report.py
 python scripts/inference_study.py --replications 8000
 python scripts/inference_report.py
 python scripts/covariance_study.py
@@ -20,7 +22,7 @@ python scripts/identification_study.py
 python scripts/numerics_study.py
 ```
 
-Each script writes its table to `results`. The study scripts download the public documentation file of the Open Source Asset Pricing project, which holds sample and publication years but no returns, and check its digest.
+The process study is the long one, about thirty seconds per panel and core for 3,400 panels. It uses every core, may be stopped at any time, and goes on from where it was when the same command is given again. Each script writes its table to `results`. The study scripts download the public documentation file of the Open Source Asset Pricing project, which holds sample and publication years but no returns, and check its digest.
 
 ## Data and terms
 

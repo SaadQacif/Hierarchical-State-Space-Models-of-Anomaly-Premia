@@ -133,6 +133,7 @@ def main() -> None:
     names = [args.process] if args.process else list(PROCESSES)
     done = {name: finished(name) for name in names}
     todo = [(n, r) for r in range(args.panels) for n in names if r not in done[n]]
+    signal_doc()  # fetched once here, before the workers all ask for it
     print(f"{len(todo)} panels to run on {args.workers} workers", flush=True)
     with ProcessPoolExecutor(args.workers) as pool:
         jobs = [pool.submit(attempt, *item) for item in todo]

@@ -24,15 +24,17 @@ The process is stationary with covariance $`V`$ at every date. An anomaly whose 
 
 The drift takes one step each January. Within a year the monthly returns are then independent draws with a common mean, which gives an exact compression.
 
-**Proposition 1 (compression).** Let $`n`$ consecutive months of one year have the same $`m`$ series present, with loadings $`h`$ and weights $`w_1,\dots,w_n`$. Write $`W = \sum_t w_t`$, $`\bar y = \sum_t w_t y_t/W`$ and $`d_t = y_t - \bar y`$. Then
+**Proposition 1 (compression).** Fix $`C`$ and the weights. In a year with months $`t = 1,\dots,n`$ let $`E_t`$ be the matrix that selects the series seen in month $`t`$, and let every series appear at least once. Define
 
 ```math
-\prod_{t=1}^{n} N\!\left(y_t; h\circ\theta, \tfrac{1}{w_t} C\right) = N\!\left(\bar y; h\circ\theta, \tfrac1W C\right)\, (2\pi)^{-\frac{(n-1)m}{2}}\, |C|^{-\frac{n-1}{2}}\, \Big(\tfrac{\prod_t w_t}{W}\Big)^{\frac m2}\, \exp\!\Big(-\tfrac12\sum_{t} w_t\, d_t^\top C^{-1} d_t\Big).
+J = \sum_t w_t E_t^\top (E_tCE_t^\top)^{-1}E_t, \qquad \bar y = J^{-1}\sum_t w_t E_t^\top (E_tCE_t^\top)^{-1} y_t .
 ```
 
-*Proof.* Expand $`y_t - h\circ\theta = d_t + (\bar y - h\circ\theta)`$ in the quadratic form. The cross terms vanish because $`\sum_t w_t d_t = 0`$, which leaves $`W(\bar y - h\circ\theta)^\top C^{-1}(\bar y - h\circ\theta)`$ and the weighted sum over deviations. Collecting the powers of $`2\pi`$, $`|C|`$, $`w_t`$ and $`W`$ gives the constants. $`\square`$
+As a function of $`h\circ\theta`$ the density of the year is that of one observation $`\bar y\sim N(h\circ\theta, J^{-1})`$, times a factor that involves only $`C`$, the weights and the data. If the same series are present in every month, $`\bar y = \sum_tw_ty_t/W`$ and $`J^{-1} = C/W`$ with $`W = \sum_tw_t`$.
 
-The factor beside the density of $`\bar y`$ does not involve $`\theta`$, $`\phi`$, $`V`$, $`s`$, $`p`$ or $`\mu`$. For given $`C`$ and weights, hyperparameters can be estimated from yearly averages without loss, which cuts the number of filtering steps by twelve.
+*Proof.* With $`\mu_h = h\circ\theta`$, which is constant within the year because stages change only in January, the exponent is $`-\tfrac12\sum_t w_t(y_t - E_t\mu_h)^\top(E_tCE_t^\top)^{-1}(y_t - E_t\mu_h)`$. It is a quadratic in $`\mu_h`$ with matrix $`J`$ and linear term $`J\bar y`$, so it equals $`-\tfrac12(\bar y-\mu_h)^\top J(\bar y-\mu_h)`$ plus a term free of $`\mu_h`$. $`J`$ is positive definite, since $`x^\top Jx = 0`$ forces $`E_tx = 0`$ for every $`t`$ and each series is seen at least once. The normalising constants of the months do not involve $`\mu_h`$. In the last case $`J = WC^{-1}`$. $`\square`$
+
+The extra factor does not involve $`\theta`$, $`\phi`$, $`V`$, $`s`$, $`p`$ or $`\mu`$. For given $`C`$ and weights, hyperparameters can therefore be estimated from one average per year without loss, whatever months are missing, and one filter step per year replaces twelve. At $`\gamma = 0`$ all years share one vector of expected returns, their precisions add up, and the criterion has a closed form that needs no filter. The gradient is exact in both cases, by the smoothing recursions of de Jong (1989) and the score formula of Koopman and Shephard (1992).
 
 ### 1.1 Noise
 
@@ -60,7 +62,7 @@ For given $`C`$ and weights the filter computes the exact Gaussian density of th
 
 Under (i) the criterion treats $`\hat C`$ as if it were the truth but does not reuse the information in the averages. With different months for different series the independence holds only pair by pair, and with estimated weights only the centring of (ii) remains. The null distribution of the likelihood ratio is therefore simulated with the whole procedure, noise estimation included, and not read from a table.
 
-Tests: `test_likelihood_equals_the_dense_gaussian_density`, `test_weighted_months_match_the_dense_density`, `test_three_implementations_agree`, `test_pooled_covariance_is_unbiased_with_missing_months_and_weights`, `test_covariance_survives_a_mask_that_changes_every_month`, `test_noise_level_and_tail_in_a_small_cross_section`, `test_yearly_averages_are_independent_of_the_deviations`.
+Tests: `test_likelihood_equals_the_dense_gaussian_density`, `test_compression_is_exact_for_any_pattern_of_missing_months`, `test_gradient_matches_differences`, `test_static_closed_form_agrees_with_the_filter`, `test_weighted_months_match_the_dense_density`, `test_three_implementations_agree`, `test_pooled_covariance_is_unbiased_with_missing_months_and_weights`, `test_covariance_survives_a_mask_that_changes_every_month`, `test_noise_level_and_tail_in_a_small_cross_section`, `test_yearly_averages_are_independent_of_the_deviations`.
 
 ## 2. What the model nests
 
@@ -235,7 +237,7 @@ Tests: `test_selection_does_not_act_as_a_common_haircut`, `test_the_common_varia
 
 ## 8. Open points
 
-The parameter $`\gamma = 0`$ lies on the boundary of its space and the criterion is a plug-in, so the likelihood ratio does not have a $`\chi^2_1`$ law. Its null distribution has to be simulated with the full procedure.
+The parameter $`\gamma = 0`$ lies on the boundary of its space and the criterion is a plug-in, so the likelihood ratio does not have a $`\chi^2_1`$ law. Its null distribution is simulated. A null panel takes its expected returns from the fitted static model. Its noise is made of whole residual months, divided by their estimated size and drawn at random, which keeps the dependence across anomalies and the tails of each one, and of month sizes drawn in blocks of twelve consecutive months, which keeps volatility persistent. Where a month is placed at a date with more anomalies than it had, the missing entries come from their Gaussian law given the entries it has. Each null panel then goes through the whole estimation, noise included. The validity of this bootstrap is not proved. Its rejection rate under processes with and without drift is measured in `docs/simulation_study.md`. It does not preserve correlations that change over time.
 
 The plug-in predictive densities ignore uncertainty about hyperparameters and noise and treat the size of the coming month as average. Their coverage is an empirical question.
 
@@ -244,6 +246,8 @@ Optimality of the drifting forecaster is relative to the model. If expected retu
 ## References
 
 Clark, T. E. and West, K. D. (2007). Approximately normal tests for equal predictive accuracy in nested models. *Journal of Econometrics* 138(1), 291-311.
+
+de Jong, P. (1989). Smoothing and interpolation with the state-space model. *Journal of the American Statistical Association* 84(408), 1085-1088.
 
 Dufour, J.-M. (1997). Some impossibility theorems in econometrics with applications to structural and dynamic models. *Econometrica* 65(6), 1365-1388.
 
@@ -258,6 +262,8 @@ Hall, P. and Heyde, C. C. (1980). *Martingale Limit Theory and Its Application*.
 Ibragimov, R. and Müller, U. K. (2010). t-statistic based correlation and heterogeneity robust inference. *Journal of Business and Economic Statistics* 28(4), 453-468.
 
 Jensen, T. I., Kelly, B. and Pedersen, L. H. (2023). Is there a replication crisis in finance? *Journal of Finance* 78(5), 2465-2518.
+
+Koopman, S. J. and Shephard, N. (1992). Exact score for time series models in state space form. *Biometrika* 79(4), 823-826.
 
 Künsch, H. R. (1989). The jackknife and the bootstrap for general stationary observations. *Annals of Statistics* 17(3), 1217-1241.
 
