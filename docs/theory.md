@@ -7,7 +7,7 @@ This document states the model, derives the results the study leans on, and name
 Let $`y_{it}`$ be the return of anomaly $`i`$ in month $`t`$ divided by a volatility known at the end of month $`t-1`$, so that expected values are monthly Sharpe ratios. Let $`a(t)`$ be the calendar year of month $`t`$, $`k(i)`$ the economic category of the anomaly, $`S_i`$ the last year of its original sample and $`P_i`$ its year of publication. The model is
 
 ```math
-y_{it} = h_{it}\,\theta_{i,a(t)} + \varepsilon_{it}, \qquad \varepsilon_t \sim N(0, C),
+y_{it} = h_{it}\,\theta_{i,a(t)} + \varepsilon_{it}, \qquad \varepsilon_t \sim N(0, C/w_t),
 ```
 
 ```math
@@ -20,29 +20,35 @@ V = v_g\mathbf 1\mathbf 1^\top + v_c BB^\top + v_o I, \qquad \phi = e^{-\gamma},
 
 where $`B`$ is the matrix of category memberships and $`\mu \sim N(0, 1)`$, a prior so wide in Sharpe units that it acts as flat. The loading $`h_{it}`$ equals one while the anomaly is in its original sample, $`1-s`$ between the end of the sample and publication, and $`1-p`$ after publication. The interval between sample end and publication identifies the part of the decline that comes from selecting impressive samples, because no reader could yet have traded on the paper. The further decline from $`1-s`$ to $`1-p`$ is what publication adds. This is the logic of McLean and Pontiff (2016), written as a loading on the state, so that the model stays linear and Gaussian once $`s`$ and $`p`$ are given.
 
+The weight $`w_t`$ lets a whole month be calm or turbulent. Section 1.1 explains why it is needed and how it is estimated.
+
 The process is stationary with covariance $`V`$ at every date. An anomaly whose data begin in 1963 and one whose data begin in 1990 therefore face the same prior, and $`V`$ keeps its meaning over any length of history. A random walk would let the prior dispersion of expected returns grow without bound.
 
 The drift takes one step each January. Within a year the monthly returns are then independent draws with a common mean, which gives an exact compression.
 
-**Proposition 1 (compression).** Let $`n`$ consecutive months of one year have the same series present, with loadings $`h`$, average $`\bar y`$ and deviations $`d_1,\dots,d_n`$. Then
+**Proposition 1 (compression).** Let $`n`$ consecutive months of one year have the same $`m`$ series present, with loadings $`h`$ and weights $`w_1,\dots,w_n`$. Write $`W = \sum_t w_t`$, $`\bar y = \sum_t w_t y_t/W`$ and $`d_t = y_t - \bar y`$. Then
 
 ```math
-\prod_{t=1}^{n} N(y_t; h\circ\theta, C) = N\!\left(\bar y; h\circ\theta, \tfrac1n C\right)\, (2\pi)^{-\frac{(n-1)m}{2}}\, |C|^{-\frac{n-1}{2}}\, n^{-\frac m2}\, \exp\!\Big(-\tfrac12\sum_{t} d_t^\top C^{-1} d_t\Big),
+\prod_{t=1}^{n} N\!\left(y_t; h\circ\theta, \tfrac{1}{w_t} C\right) = N\!\left(\bar y; h\circ\theta, \tfrac1W C\right)\, (2\pi)^{-\frac{(n-1)m}{2}}\, |C|^{-\frac{n-1}{2}}\, \Big(\tfrac{\prod_t w_t}{W}\Big)^{\frac m2}\, \exp\!\Big(-\tfrac12\sum_{t} w_t\, d_t^\top C^{-1} d_t\Big).
 ```
 
-where $`m`$ is the number of series present.
+*Proof.* Expand $`y_t - h\circ\theta = d_t + (\bar y - h\circ\theta)`$ in the quadratic form. The cross terms vanish because $`\sum_t w_t d_t = 0`$, which leaves $`W(\bar y - h\circ\theta)^\top C^{-1}(\bar y - h\circ\theta)`$ and the weighted sum over deviations. Collecting the powers of $`2\pi`$, $`|C|`$, $`w_t`$ and $`W`$ gives the constants. $`\square`$
 
-*Proof.* Expand $`y_t - h\circ\theta = d_t + (\bar y - h\circ\theta)`$ in the quadratic form. The cross terms vanish because $`\sum_t d_t = 0`$, which leaves $`n(\bar y - h\circ\theta)^\top C^{-1}(\bar y - h\circ\theta)`$ and the sum over deviations. Collecting the powers of $`2\pi`$, $`|C|`$ and $`n`$ gives the constants. $`\square`$
+The factor beside the density of $`\bar y`$ does not involve $`\theta`$, $`\phi`$, $`V`$, $`s`$, $`p`$ or $`\mu`$. Given $`C`$ and the weights, hyperparameters can be estimated from yearly averages without loss, which cuts the number of filtering steps by twelve.
 
-The second factor does not involve $`\theta`$, $`\phi`$, $`V`$, $`s`$, $`p`$ or $`\mu`$. Hyperparameters can be estimated from yearly averages without loss, which cuts the number of filtering steps by twelve. The same algebra gives a noise estimator that is free of the question under study: $`\sum_t d_t d_t^\top/(n-1)`$ is unbiased for $`C`$ whatever path the expected returns take from year to year. All methods share one $`C`$ built from it.
+### 1.1 Noise
 
-Tests: `test_likelihood_equals_the_dense_gaussian_density`, `test_prediction_equals_dense_conditioning`, `test_month_by_month_updates_match_the_compressed_year`, `test_pooled_covariance_ignores_yearly_expected_returns`.
+With fixed weights, $`\sum_t w_t d_t d_t^\top/(n-1)`$ is unbiased for $`C`$ whatever path the expected returns take from year to year, because $`\theta`$ cancels from $`d_t`$. Noise can therefore be estimated without touching the question under study, and all methods share one estimate.
+
+The weights are there because Gaussian noise of constant size is a dangerous assumption for this question. If all anomalies are turbulent in the same month, the average of that year moves far from the other years, and a model that knows only constant noise can explain the movement only by drift. Student noise can be written as Gaussian noise whose precision $`w_t`$ is random. Given $`C`$ and a prior with $`\nu`$ degrees of freedom, the posterior mean of $`w_t`$ is $`(\nu + m)/(\nu + e_t^\top C^{-1}e_t)`$. With $`m`$ near two hundred the cross-section measures the size of the month almost directly and the choice $`\nu = 5`$ hardly matters. The estimator alternates between $`C`$ given the weights and the weights given $`C`$, with deviations from the year's average in place of $`e_t`$. Only $`C/w_t`$ is identified, so the weights are scaled to average one. For the next month, whose size is unknown, the predictive covariance uses the past average of $`1/w_t`$.
+
+Tests: `test_likelihood_equals_the_dense_gaussian_density`, `test_prediction_equals_dense_conditioning`, `test_month_by_month_updates_match_the_compressed_year`, `test_weighted_months_match_the_dense_density`, `test_pooled_covariance_ignores_yearly_expected_returns`, `test_month_weights_recover_a_common_scale`.
 
 ## 2. What the model nests
 
 **Proposition 2.** (i) With $`\gamma = 0`$ and $`s = p = 0`$ the posterior mean of the expected returns in a balanced panel of $`T`$ months is $`\Omega(\Omega + C/T)^{-1}\bar y`$ with $`\Omega = V + \mathbf 1\mathbf 1^\top`$, the static hierarchical shrinkage estimator of the kind used by Jensen, Kelly and Pedersen (2023). (ii) With $`\gamma = 0`$ and $`s, p`$ free it is that estimator with a publication haircut. (iii) As $`\gamma \to \infty`$ the past carries no information about the deviations from $`\mu`$, and on 1 January every anomaly in the same stage receives the same forecast.
 
-*Proof.* For (i), $`\gamma = 0`$ makes $`\theta`$ constant with prior covariance $`\Omega`$ and mean zero, and $`\bar y`$ is sufficient by Proposition 1 applied to all $`T`$ months. The formula is the Gaussian conditional mean. (ii) is the same statement with loadings. For (iii), $`\phi^2 V \to 0`$ removes the carried-over covariance between years. $`\square`$
+*Proof.* For (i), $`\gamma = 0`$ makes $`\theta`$ constant with prior covariance $`\Omega`$ and mean zero, and $`\bar y`$ is sufficient by Proposition 1 applied to all $`T`$ months, here with weights of one. The formula is the Gaussian conditional mean. (ii) is the same statement with loadings. For (iii), $`\phi^2 V \to 0`$ removes the carried-over covariance between years. $`\square`$
 
 **Exponential weights.** Take one series with a random-walk mean, $`q`$ the ratio of the monthly drift variance to the noise variance. The steady-state Kalman gain is $`K = \tfrac12(\sqrt{q^2+4q} - q)`$ and the filter weights the past by $`(1-K)^{j}`$ at lag $`j`$. Weighting by $`e^{-\delta j}`$ is therefore the choice $`q = K^2/(1-K)`$ with $`K = 1 - e^{-\delta}`$. Marrow and Nagel (2024) report $`\delta`$ near $`0.008`$ per month for portfolios formed on past returns, which maps to $`q \approx 6.4\times10^{-5}`$. They choose $`\delta`$ by past squared forecast error and note that a marginal likelihood is unavailable to them because drift is not part of their model. Here it is part of the model, so its rate has a likelihood. The mapping is exact for one series in steady state only. With shrinkage across anomalies the two procedures differ.
 
@@ -76,7 +82,7 @@ Two consequences matter for design. Precision about the drift rate grows with th
 G = \frac12\sum_j\left[\log\frac{1+P^s_j}{1+P^d_j} + \frac{1+R^s_j}{1+P^s_j} - 1\right] \;\ge\; 0 .
 ```
 
-*Proof.* In the eigenbasis the monthly noise has unit variance and modes are independent, and the Jacobian of the change of basis cancels in the difference. For each mode the predictive density is Gaussian with variance $`1+P`$, the expected squared error is $`1+P^d_j`$ for the drifting forecaster, whose model is correct, and $`1+R^s_j`$ for the static one. Taking expectations of the log densities gives the bracket. It is an expected Kullback-Leibler divergence, hence not negative. $`\square`$
+*Proof.* In the eigenbasis the monthly noise, with weights of one, has unit variance and modes are independent, and the Jacobian of the change of basis cancels in the difference. For each mode the predictive density is Gaussian with variance $`1+P`$, the expected squared error is $`1+P^d_j`$ for the drifting forecaster, whose model is correct, and $`1+R^s_j`$ for the static one. Taking expectations of the log densities gives the bracket. It is an expected Kullback-Leibler divergence, hence not negative. $`\square`$
 
 If the forecast month carries a loading $`h`$ while the history carries one, $`P^s_j`$, $`P^d_j`$ and $`R^s_j`$ are each multiplied by $`h^2`$. After a haircut of 58 percent the factor is $`0.42^2 \approx 0.18`$, so the value of tracking an anomaly falls much faster than its return does. The table in `docs/simulation_study.md` evaluates the gain at the dimensions of the real panel.
 
@@ -96,7 +102,7 @@ A log score difference mixes two questions: whether the drifting forecast contai
 
 A test of equal accuracy between nested forecasts therefore has half the $`z`$ statistic of a test for added information. The point is that of Clark and West (2007), here in a form where the slope itself has a scale: zero means that forecast revisions carry nothing, one means that they come true on average, and one half is where using them in full breaks even. The quantity $`B`$ does not involve the outcomes of the month it scores, and $`1/\sqrt B`$ says how sharp the test can be.
 
-In the data the conditional covariance is $`C_t`$ plus posterior variance, noise has heavy tails and $`C_t`$ is estimated, so (iii) is a guide to design and not the basis of inference. Intervals come from a block bootstrap of $`d_t^\top C_t^{-1}e_t - \beta_0\, d_t^\top C_t^{-1}d_t`$.
+In the data the conditional covariance is $`C_t`$, scaled by the size of the month, plus posterior variance, and $`C_t`$ is estimated, so (iii) is a guide to design and not the basis of inference. Intervals come from a block bootstrap of $`d_t^\top C_t^{-1}e_t - \beta_0\, d_t^\top C_t^{-1}d_t`$.
 
 Test: `test_slope_terms_are_the_change_in_weighted_error`.
 
@@ -118,6 +124,6 @@ At $`\gamma = 0`$ the parameter lies on the boundary of its space, so the likeli
 
 Proposition 3 takes the variances and $`\mu`$ as known and the panel as balanced. No closed form is given for the unbalanced panel with estimated hyperparameters. The simulation study measures that case.
 
-The plug-in predictive densities ignore uncertainty about hyperparameters and about $`C`$. Whether this matters at these dimensions is an empirical question, answered by coverage in the simulations and on development data.
+The plug-in predictive densities ignore uncertainty about hyperparameters and about $`C`$, and treat the size of the coming month as average. Whether this matters at these dimensions is an empirical question, answered by coverage in the simulations and on development data.
 
 Optimality of the drifting forecaster is relative to the model. If expected returns move by rare large breaks, as in Smith and Timmermann (2022), the filter remains the best linear one for the matching autocovariance and loses its claim to a correct density.
