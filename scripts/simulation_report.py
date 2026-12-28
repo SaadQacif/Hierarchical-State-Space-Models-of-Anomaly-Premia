@@ -17,10 +17,13 @@ ORDER = {
     "drift50": "50 years",
     "drift20": "20 years",
     "drift7": "7 years",
-    "static_t5": "none, t5 noise",
-    "drift20_t5": "20 years, t5 noise",
+    "static_t5": "none, turbulent months",
+    "drift20_t5": "20 years, turbulent months",
+    "static_own5": "none, heavy tails by anomaly",
+    "drift20_own5": "20 years, heavy tails by anomaly",
 }
-HALF_LIFE = {"drift50": 50.0, "drift20": 20.0, "drift7": 7.0, "drift20_t5": 20.0}
+HALF_LIFE = {"drift50": 50.0, "drift20": 20.0, "drift7": 7.0}
+HALF_LIFE |= {"drift20_t5": 20.0, "drift20_own5": 20.0}
 TRUTH = {"v_cluster": 0.05, "v_own": 0.07, "haircut_sample": 0.26, "haircut_published": 0.58}
 BLOCKS, DRAWS = (6, 12, 24), 2000
 
@@ -81,6 +84,7 @@ def main() -> None:
         entry = {"replications": len(rows), "converged": sum(r["converged"] for r in rows)}
         slopes, precision = [], []
         hits = {block: [] for block in BLOCKS}
+        weighted_hits = []
         for r in rows:
             cross, square = np.array(r["drift_cross"]), np.array(r["drift_square"])
             cross, square = cross * counts, square * counts
@@ -88,15 +92,20 @@ def main() -> None:
             if square.sum() < 1e-8:  # the drift estimate is zero: both forecasts coincide
                 for block in BLOCKS:
                     hits[block].append((False, False))
+                weighted_hits.append((False, False))
                 continue
             slopes.append(cross.sum() / square.sum())
             for block in BLOCKS:
                 ci = slope_interval(cross, square, block, DRAWS, rng)
                 hits[block].append((ci.low > 0.0, ci.low > 0.5))
+            w = np.array(r["drift_weight"])
+            ci = slope_interval(cross * w, square * w, 12, DRAWS, rng)
+            weighted_hits.append((ci.low > 0.0, ci.low > 0.5))
         support = {block: np.array(h) for block, h in hits.items()}
         for block in BLOCKS:
             entry[f"h1_block_{block}"] = float(support[block][:, 0].mean())
             entry[f"h2_block_{block}"] = float(support[block][:, 1].mean())
+        entry["h1_weighted"], entry["h2_weighted"] = np.mean(weighted_hits, axis=0).tolist()
         joint = np.array([difference(r, "joint").mean() for r in rows])
         marginal = np.array([difference(r, "marginal").mean() for r in rows])
         equal = np.array(
