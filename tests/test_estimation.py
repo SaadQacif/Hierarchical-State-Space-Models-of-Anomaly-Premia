@@ -1,0 +1,91 @@
+import numpy as np
+import pytest
+from scipy.stats import chi2
+
+from anomdrift.fit import fit
+from anomdrift.inference import moving_block_bootstrap
+from anomdrift.metadata import cluster_codes
+from anomdrift.model import Filter, Hyper, run
+from anomdrift.noise import noise_covariance, pooled_covariance
+from anomdrift.panel import Panel, blocks
+from anomdrift.simulate import Design, block_noise, draw
+
+
+def design(n=40, years=40, clusters=8):
+    return Design(
+        np.full(n, 1980),
+        np.full(n, 1980 + years // 2),
+        np.full(n, 1984 + years // 2),
+        np.arange(n) % clusters,
+        1980,
+        1980 + years - 1,
+    )
+
+
+def test_pooled_covariance_ignores_yearly_expected_returns():
+    d = design(5, 6, 2)
+    panel, _ = draw(d, Hyper(0, 0, 0), 0.0, np.eye(5), np.random.default_rng(0))
+    jump = np.random.default_rng(1).normal(0, 5, (6, 5)).repeat(12, axis=0)
+    moved = Panel(panel.y + jump, panel.year, panel.sample_end, panel.published, panel.cluster)
+    np.testing.assert_allclose(pooled_covariance(panel)[0], pooled_covariance(moved)[0], atol=1e-9)
+    assert pooled_covariance(panel)[1][0, 0] == 6 * 11
+
+
+def test_noise_covariance_recovers_a_block_structure():
+    d = design()
+    truth = block_noise(d.cluster, 0.5, 0.1)
+    panel, _ = draw(d, Hyper(0.002, 0.002, 0.005, 0.1), 0.1, truth, np.random.default_rng(3))
+    got = noise_covariance(panel)
+    raw, _ = pooled_covariance(panel)
+    assert np.abs(got - truth).mean() < 0.5 * np.abs(raw - truth).mean()
+    assert np.linalg.eigvalsh(got)[0] > 0
+
+
+def test_noise_covariance_fills_pairs_that_never_overlap():
+    d = design(4, 10, 1)
+    panel, _ = draw(
+        d, Hyper(0, 0, 0), 0.0, block_noise(d.cluster, 0.3, 0.0), np.random.default_rng(4)
+    )
+    y = panel.y.copy()
+    y[:60, 0], y[60:, 1] = np.nan, np.nan
+    broken = Panel(y, panel.year, panel.sample_end, panel.published, panel.cluster)
+    got = noise_covariance(broken)
+    assert np.all(np.isfinite(got)) and np.linalg.eigvalsh(got)[0] > 0
+
+
+def test_fit_recovers_drift_and_nests_static():
+    """The truth must stay inside the 99.9% likelihood region, and a strong signal is recovered."""
+    d = design(60, 50, 10)
+    truth = Hyper(0.01, 0.01, 0.03, 0.1, 0.0, 0.5)
+    noise = np.eye(d.n)
+    panel, _ = draw(d, truth, 0.15, noise, np.random.default_rng(5))
+    moving, static = fit(panel, noise, drift=True), fit(panel, noise, drift=False)
+    assert moving.converged and static.converged
+    at_truth = run(Filter(truth, panel.cluster, noise), blocks(panel))
+    assert 0.0 <= 2 * (moving.log_likelihood - at_truth) < chi2(5).ppf(0.999)
+    assert moving.log_likelihood > static.log_likelihood + 10.0
+    assert 0.06 < moving.hyper.gamma < 0.16
+    assert moving.hyper.v_own == pytest.approx(0.03, rel=0.35)
+    assert static.hyper.gamma == 0.0
+
+
+def test_block_bootstrap_covers_an_autocorrelated_mean():
+    rng = np.random.default_rng(6)
+    hits, reps = 0, 400
+    for _ in range(reps):
+        e = rng.normal(size=260)
+        x = e[1:] + 0.5 * e[:-1]
+        ci = moving_block_bootstrap(x, 12, 400, rng)
+        hits += ci.low <= 0.0 <= ci.high
+    assert 0.88 <= hits / reps <= 0.98
+
+
+def test_block_bootstrap_of_a_constant_is_a_point():
+    ci = moving_block_bootstrap(np.full(50, 2.0), 7, 100, np.random.default_rng(0))
+    assert (ci.low, ci.mean, ci.high) == pytest.approx((2.0, 2.0, 2.0))
+    with pytest.raises(ValueError):
+        moving_block_bootstrap(np.ones(5), 6, 10, np.random.default_rng(0))
+
+
+def test_uncategorised_anomalies_stand_alone():
+    assert cluster_codes(["value", "other", "value", "other"]) == [0, 1, 0, 2]
