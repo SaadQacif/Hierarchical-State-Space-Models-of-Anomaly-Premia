@@ -30,9 +30,12 @@ def test_log_scores_match_scipy():
     rng = np.random.default_rng(0)
     a = rng.normal(size=(3, 3))
     cov, mean, y = a @ a.T + np.eye(3), rng.normal(size=3), rng.normal(size=3)
-    joint, marginal = log_scores(y, mean, cov)
+    joint, marginal, inside, distance = log_scores(y, mean, cov)
     assert joint == pytest.approx(multivariate_normal(mean, cov).logpdf(y) / 3)
     assert marginal == pytest.approx(norm(mean, np.sqrt(np.diag(cov))).logpdf(y).mean())
+    z = (y - mean) / np.sqrt(np.diag(cov))
+    assert inside == np.mean(np.abs(z) <= norm.ppf(0.95))
+    assert distance == pytest.approx((y - mean) @ np.linalg.solve(cov, y - mean) / 3)
 
 
 def test_only_published_anomalies_are_scored():

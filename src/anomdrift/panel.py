@@ -67,6 +67,17 @@ class Panel:
     def weighted(self, weight: np.ndarray) -> Panel:
         return replace(self, weight=weight)
 
+    def columns(self, pick: np.ndarray) -> Panel:
+        """The panel of the anomalies ``pick``, in that order."""
+        return Panel(
+            self.y[:, pick],
+            self.year,
+            self.sample_end[pick],
+            self.published[pick],
+            self.cluster[pick],
+            self.weight,
+        )
+
     def eligible(self, year: int, min_months: int = MIN_MONTHS) -> np.ndarray:
         """Anomalies that may be forecast from 1 January of ``year``.
 

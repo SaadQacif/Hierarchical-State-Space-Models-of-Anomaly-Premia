@@ -12,14 +12,15 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.optimize import OptimizeResult, minimize
 
-from anomdrift.model import Filter, Hyper, check_noise, run
-from anomdrift.panel import Panel, blocks
+from anomdrift.criterion import StaticCriterion, compress, value_and_gradient
+from anomdrift.model import Hyper, check_noise
+from anomdrift.panel import Panel
 
-VARIANCE_UNIT, GAMMA_UNIT = 0.005, 0.1
+# Coordinates are divided by numbers close to their standard errors on the real dates
+# (docs/theory.md, Section 6), which makes the criterion nearly round for the optimiser.
+VARIANCE_UNIT, GAMMA_UNIT, HAIRCUT_UNIT = 0.001, 0.01, 0.05
 VARIANCE_MAX, GAMMA_MAX = 0.25, 3.0
-# The criterion is of order 1e4, so a difference step near machine precision would drown the
-# gradient in rounding error. Coordinates are scaled to order one. TOLERANCE is in log density.
-STEP, TOLERANCE = 1e-4, 1e-3
+TOLERANCE = 1e-5  # in log density
 # A search that starts at an optimum already found has nowhere to go, and its line search fails.
 # Such a stop counts as converged if no feasible derivative exceeds SETTLED.
 SETTLED = 0.05
@@ -60,34 +61,60 @@ class _Problem:
 
     def __init__(self, panel: Panel, noise: np.ndarray, haircut: bool) -> None:
         check_noise(noise, panel.n)
-        self.cluster, self.noise, self.haircut = panel.cluster, noise, haircut
-        self.data = blocks(panel)
+        # The order of the anomalies does not matter to the criterion. By first month, the ones
+        # present in a year mostly adjoin, which saves copies.
+        order = np.argsort(np.argmax(~np.isnan(panel.y), axis=0), kind="stable")
+        sorted_panel = panel.columns(order)
+        self.cluster, self.haircut = sorted_panel.cluster, haircut
+        self.years = compress(sorted_panel, noise[np.ix_(order, order)])
+        self.static = StaticCriterion(self.years, self.cluster)
         self.evaluations = 0
         self.names = ("v_cluster", "v_own", *(("haircut_sample", "haircut_published") * haircut))
-        self.bounds = [(0.0, VARIANCE_MAX / VARIANCE_UNIT)] * 2 + [(-1.0, 1.0)] * (2 * haircut)
-        self.first = np.array([1.0, 1.0] + [0.2, 0.4] * haircut)
+        self.unit = np.array([VARIANCE_UNIT] * 2 + [HAIRCUT_UNIT] * (2 * haircut))
+        self.bounds = [(0.0, VARIANCE_MAX / VARIANCE_UNIT)] * 2
+        self.bounds += [(-1.0 / HAIRCUT_UNIT, 1.0 / HAIRCUT_UNIT)] * (2 * haircut)
+        self.first = np.array([0.005, 0.005] + [0.2, 0.4] * haircut) / self.unit
 
     def hyper(self, x: np.ndarray, gamma: float) -> Hyper:
-        s, p = (x[2], x[3]) if self.haircut else (0.0, 0.0)
-        v_cluster, v_own = x[:2] * VARIANCE_UNIT
-        return Hyper(v_cluster, v_cluster, v_own, gamma, s, p)
+        v_cluster, v_own, *cuts = x * self.unit
+        return Hyper(v_cluster, v_cluster, v_own, gamma, *cuts)
 
-    def value(self, x: np.ndarray, gamma: float) -> float:
-        self.evaluations += 1
-        return run(Filter(self.hyper(x, gamma), self.cluster, self.noise), self.data)
+    def point(self, hyper: Hyper) -> np.ndarray:
+        return np.array([getattr(hyper, name) for name in self.names]) / self.unit
+
+    def evaluate(self, x: np.ndarray, gamma: float) -> tuple[float, np.ndarray]:
+        """Value and gradient, with the derivative in gamma last."""
+        hyper = self.hyper(x, gamma)
+        if gamma == 0.0:
+            value, slope = self.static.value_and_gradient(hyper)
+        else:
+            value, slope = value_and_gradient(hyper, self.years, self.cluster)
+        slope["v_cluster"] += slope["v_common"]
+        head = np.array([slope[name] for name in self.names]) * self.unit
+        return value, np.append(head, slope.get("gamma", np.nan) * GAMMA_UNIT)
 
     def solve(self, start: np.ndarray, gamma: float | None):
         """Maximise from ``start``; the last coordinate is gamma when ``gamma`` is None."""
 
-        def loss(x: np.ndarray) -> float:
-            if gamma is None:
-                return -self.value(x[:-1], x[-1] * GAMMA_UNIT)
-            return -self.value(x, gamma)
+        def loss(x: np.ndarray) -> tuple[float, np.ndarray]:
+            self.evaluations += 1
+            if gamma is not None:
+                value, slope = self.evaluate(x, gamma)
+                return -value, -slope[:-1]
+            rate = x[-1] * GAMMA_UNIT
+            value, slope = self.evaluate(x[:-1], rate)
+            if rate == 0.0:  # the static form does not know the derivative in gamma
+                slope = value_and_gradient(self.hyper(x[:-1], 0.0), self.years, self.cluster)[1]
+                slope["v_cluster"] += slope["v_common"]
+                head = np.array([slope[name] for name in self.names]) * self.unit
+                slope = np.append(head, slope["gamma"] * GAMMA_UNIT)
+            return -value, -slope
 
         bounds = self.bounds + ([(0.0, GAMMA_MAX / GAMMA_UNIT)] if gamma is None else [])
-        size = max(abs(loss(start)), 1.0)
-        options = {"maxiter": 100, "eps": STEP, "ftol": TOLERANCE / size, "gtol": 1e-3}
-        return minimize(loss, start, method="L-BFGS-B", bounds=bounds, options=options), bounds
+        size = max(abs(loss(start)[0]), 1.0)
+        options = {"maxiter": 200, "ftol": TOLERANCE / size, "gtol": 1e-4}
+        found = minimize(loss, start, jac=True, method="L-BFGS-B", bounds=bounds, options=options)
+        return found, bounds
 
     def fit(self, solutions: list, drift: bool) -> Fit:
         best, bounds = min(solutions, key=lambda pair: pair[0].fun)
@@ -120,22 +147,30 @@ def fit_nested(
     noise: np.ndarray,
     haircut: bool = True,
     starts: tuple[float, ...] = (0.03, 0.3),
+    previous: NestedFit | None = None,
 ) -> NestedFit:
     """Fit the static and the drifting model so that neither gains from a better search.
 
     The drifting search starts at the static optimum with several drift rates. If none of them
     ends above the static optimum, it starts there with a rate of zero, so it cannot end below.
     The static search is repeated from the remaining coordinates of the drifting optimum, because
-    a static optimum that was missed would inflate the likelihood ratio.
+    a static optimum that was missed would inflate the likelihood ratio. With ``previous``, a fit
+    to slightly less data, both searches start from its optima and ``starts`` is not used.
     """
     problem = _Problem(panel, noise, haircut)
 
     def lowest(solutions: list) -> OptimizeResult:
         return min(solutions, key=lambda pair: pair[0].fun)[0]
 
-    static = [problem.solve(problem.first, 0.0)]
-    seed = static[0][0].x
-    moving = [problem.solve(np.append(seed, g / GAMMA_UNIT), None) for g in starts]
+    if previous is None:
+        static = [problem.solve(problem.first, 0.0)]
+        seed = static[0][0].x
+        moving = [problem.solve(np.append(seed, g / GAMMA_UNIT), None) for g in starts]
+    else:
+        static = [problem.solve(problem.point(previous.static.hyper), 0.0)]
+        rate = max(previous.drifting.hyper.gamma, 0.5 * GAMMA_UNIT)
+        seed = np.append(problem.point(previous.drifting.hyper), rate / GAMMA_UNIT)
+        moving = [problem.solve(seed, None)]
     static.append(problem.solve(lowest(moving).x[:-1], 0.0))
     if lowest(moving).fun > lowest(static).fun:
         moving.append(problem.solve(np.append(lowest(static).x, 0.0), None))

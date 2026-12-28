@@ -7,10 +7,14 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.linalg import solve_triangular
+from scipy.stats import norm
 
-from anomdrift.model import LOG_2PI, Filter, Hyper, check_noise, run
+from anomdrift.criterion import compress
+from anomdrift.model import LOG_2PI, Filter, Hyper, check_noise
 from anomdrift.noise import Noise, estimate_noise, month_weight
 from anomdrift.panel import Panel, blocks
+
+HALF_WIDTH = float(norm.ppf(0.95))
 
 
 @dataclass(frozen=True)
@@ -20,7 +24,9 @@ class Score:
     ``joint`` and ``marginal`` are log densities. With d the forecast minus the reference
     forecast, e the error of the reference and C the noise covariance, ``cross`` is d' C^-1 e and
     ``square`` is d' C^-1 d (docs/theory.md, Section 4). ``weight`` is the realised precision of
-    the month.
+    the month. For calibration, ``inside`` is the share of returns within their central 90
+    percent interval and ``distance`` the squared Mahalanobis distance of the month, with
+    expectation one.
     """
 
     year: int
@@ -32,16 +38,21 @@ class Score:
     cross: float
     square: float
     weight: float
+    inside: float
+    distance: float
 
 
-def log_scores(y: np.ndarray, mean: np.ndarray, cov: np.ndarray) -> tuple[float, float]:
-    """Joint and average marginal Gaussian log density, both divided by the dimension."""
+def log_scores(
+    y: np.ndarray, mean: np.ndarray, cov: np.ndarray
+) -> tuple[float, float, float, float]:
+    """Joint and average marginal log density per dimension, and two calibration statistics."""
     chol = np.linalg.cholesky(cov)
     z = solve_triangular(chol, y - mean, lower=True)
     joint = -0.5 * (z @ z) - np.log(np.diag(chol)).sum() - 0.5 * y.size * LOG_2PI
     var = np.diag(cov)
     marginal = -0.5 * np.mean((y - mean) ** 2 / var + np.log(var) + LOG_2PI)
-    return float(joint / y.size), float(marginal)
+    inside = np.mean(np.abs(y - mean) <= HALF_WIDTH * np.sqrt(var))
+    return float(joint / y.size), float(marginal), float(inside), float(z @ z / y.size)
 
 
 HyperRule = Callable[[int, Panel, Noise], Hyper]
@@ -69,7 +80,7 @@ def real_time_scores(
         noise = estimate_noise(known)
         check_noise(noise.cov, known.n)
         known = known.weighted(noise.weight)
-        history = blocks(known)
+        history = compress(known, noise.cov)
         average = np.nanmean(known.y, axis=0)
         columns = panel.eligible(year)
         rows = np.flatnonzero(panel.year == year)
@@ -83,8 +94,10 @@ def real_time_scores(
         base: dict[int, np.ndarray] = {}
         for name in order:
             filt = Filter(rules[name](year, known, noise), known.cluster, noise.cov)
-            run(filt, history)
-            filt.next_year(year - int(known.year[-1]))
+            for k, past in enumerate(history):
+                filt.condition(past.present, past.stage, past.mean, past.cov)
+                following = history[k + 1].year if k + 1 < len(history) else year
+                filt.next_year(following - past.year)
             for t in range(rows.size):
                 present = np.flatnonzero(~np.isnan(current.y[t]))
                 if present.size == 0:
@@ -107,13 +120,25 @@ def real_time_scores(
                     base[t] = mean
                 move = mean - base[t]
                 weighted = np.linalg.solve(own, move)
-                joint, marginal = log_scores(block.mean, mean, cov)
+                joint, marginal, inside, distance = log_scores(block.mean, mean, cov)
                 error = float(np.mean((block.mean - mean) ** 2))
                 n = block.present.size
                 cross = float(weighted @ (block.mean - base[t])) / n
                 square = float(weighted @ move) / n
                 out[name].append(
-                    Score(year, t + 1, n, joint, marginal, error, cross, square, weight)
+                    Score(
+                        year,
+                        t + 1,
+                        n,
+                        joint,
+                        marginal,
+                        error,
+                        cross,
+                        square,
+                        weight,
+                        inside,
+                        distance,
+                    )
                 )
                 filt.update(block)
     return out

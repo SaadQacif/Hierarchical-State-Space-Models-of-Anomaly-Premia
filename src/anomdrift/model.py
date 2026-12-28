@@ -129,16 +129,21 @@ class Filter:
 
     def update(self, block: Block) -> float:
         """Condition on a block and return the log density of its average."""
-        present = block.present
+        own = self.noise[np.ix_(block.present, block.present)] / block.precision
+        return self.condition(block.present, block.stage, block.mean, own)
+
+    def condition(
+        self, present: np.ndarray, stage: np.ndarray, value: np.ndarray, noise: np.ndarray
+    ) -> float:
+        """Condition on averages with noise covariance ``noise`` and return their log density."""
         if present.size == 0:
             return 0.0
-        h = self.loading[block.stage]
+        h = self.loading[stage]
         cross = self._cross(present, h)
-        s = h[:, None] * (cross[0] + cross[1 + present])
-        s += self.noise[np.ix_(present, present)] / block.precision
+        s = h[:, None] * (cross[0] + cross[1 + present]) + noise
         chol, _ = cho_factor(s, lower=True, overwrite_a=True, check_finite=False)
         gain = solve_triangular(chol, cross.T, lower=True, overwrite_b=True, check_finite=False)
-        error = block.mean - h * (self.state.mean[0] + self.state.mean[1 + present])
+        error = value - h * (self.state.mean[0] + self.state.mean[1 + present])
         z = solve_triangular(chol, error, lower=True, check_finite=False)
         self.state.mean = self.state.mean + gain.T @ z
         self.state.cov = self.state.cov - gain.T @ gain
