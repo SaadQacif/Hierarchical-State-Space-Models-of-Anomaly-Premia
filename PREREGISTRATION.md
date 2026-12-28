@@ -1,6 +1,6 @@
 # Preregistration
 
-Version 0.1, 28 December 2026. Draft, not frozen. No return of any anomaly has been downloaded or fitted. Everything below the line "Power" in Section 7 comes from synthetic panels.
+Version 0.1, 28 December 2026. Draft, not frozen. No return of any anomaly has been downloaded or fitted. The figures in Section 7 come from synthetic panels.
 
 ## 1. Question
 
@@ -28,7 +28,7 @@ The drifting model is defined in `docs/theory.md`, Section 1. Expected returns, 
 
 The static model is the same with $`\gamma = 0`$. It keeps its haircuts, which makes it a harder opponent than shrinkage alone.
 
-All methods receive the same noise covariance, estimated each January from deviations around calendar-year means, with correlations shrunk towards one value within and one value across categories (Schäfer and Strimmer, 2005). That estimator does not depend on whether expected returns drift from year to year.
+All methods receive the same description of noise, estimated each January from deviations around calendar-year means. It has a covariance matrix, with correlations shrunk towards one value within and one value across categories (Schäfer and Strimmer, 2005), and one weight per month that measures how turbulent the month was across all anomalies. The weights matter: without them a turbulent month looks like a movement in expected returns, and a model with drift is favoured even when there is none. Neither estimate depends on whether expected returns drift from year to year.
 
 Six simpler rules complete the comparison: a zero forecast; the anomaly's own expanding mean; its original-sample mean cut by a decline estimated on all anomalies published so far, after McLean and Pontiff (2016); static shrinkage without haircuts; the average return of anomalies that pass the Benjamini and Hochberg (1995) procedure at a false discovery rate of 5 percent, with zero for the others; and static shrinkage on exponentially weighted history, after Marrow and Nagel (2024). The last has one tuning parameter, a half-life chosen on development data from ten values between 1 and 40 years. The drifting and static models have none.
 
@@ -48,7 +48,7 @@ A value of zero means that the revisions made by the drifting model carry no inf
 
 **H3.** For the average scaled return over the following twelve months, the drifting model has lower mean squared error than each of the six simpler rules. Six one-sided tests on the monthly series of differences, with Holm's correction.
 
-**H4.** Expected returns drift: the likelihood ratio statistic of $`\gamma = 0`$ on all data known in January 2015 exceeds the 95th percentile of its simulated null distribution. The parameter is on the boundary under the null, so no $`\chi^2`$ table applies. The null distribution comes from 999 panels drawn from the fitted static model with the same dates, missing months and noise covariance. This test needs no holdout data.
+**H4.** Expected returns drift: the likelihood ratio statistic of $`\gamma = 0`$ on all data known in January 2015 exceeds the 95th percentile of its simulated null distribution. The parameter is on the boundary under the null, so no $`\chi^2`$ table applies. The null distribution comes from 999 panels drawn from the fitted static model with the same dates and missing months. Their noise is made of whole months of standardised residuals drawn from the data, because in the simulations a null distribution from Gaussian noise let the test reject too often when single anomalies had heavy tails. This test needs no holdout data.
 
 The estimate of $`\gamma`$ can be exactly zero. If it is zero in every holdout year, the two forecasts coincide, $`\beta`$ is not defined, and H1 counts as not supported.
 
@@ -56,11 +56,22 @@ Each outcome has a reading fixed in advance. If H1 is supported, drift is detect
 
 ## 6. Inference
 
-For a given $`\beta_0`$ the monthly terms $`u_t = d_t^\top C_t^{-1}e_t - \beta_0\, d_t^\top C_t^{-1}d_t`$ are resampled in moving blocks of 12 months, 10,000 times, and the interval for $`\beta`$ is the set of $`\beta_0`$ for which the 95 percent interval of the mean of $`u_t`$ contains zero. Intervals with blocks of 6 and 24 months are reported beside it. The seed is 20150101. Months, not anomaly-months, are the resampling unit, since anomalies move together.
+For a given $`\beta_0`$ the monthly terms $`u_t = d_t^\top C_t^{-1}e_t - \beta_0\, d_t^\top C_t^{-1}d_t`$ are resampled in moving blocks of 12 months, 10,000 times, and the interval for $`\beta`$ is the set of $`\beta_0`$ for which the 95 percent interval of the mean of $`u_t`$ contains zero. Intervals with blocks of 6 and 24 months are reported beside it. The seed is 20150101. Months, not anomaly-months, are the resampling unit, since anomalies move together. A version of the slope that weights each month by its realised calmness is reported as a secondary figure. It needs symmetric noise to be valid, which the primary version does not.
 
 ## 7. Power
 
-@@POWER@@
+Power was measured on synthetic panels with the start dates, sample ends, publication years and categories of the 212 anomalies, a mean monthly Sharpe ratio of 0.15 in the original sample, standard deviations of 0.05 between categories and 0.07 between anomalies, and haircuts of 26 and 58 percent. These values were set by hand to be plausible and were not fitted to anything. Each panel was estimated on what is known in January 2015 and scored month by month to December 2025. Details and intervals are in `docs/simulation_study.md`.
+
+| Half-life of deviations | Noise | Panels | H1 supported | H2 supported |
+|---|---|---|---|---|
+| no drift | three kinds | 160 | 0.02 | 0.01 |
+| 50 years | Gaussian | 40 | 0.45 | 0.15 |
+| 20 years | Gaussian | 40 | 0.75 | 0.30 |
+| 7 years | Gaussian | 40 | 0.82 | 0.40 |
+| 20 years | turbulent months | 40 | 0.82 | 0.30 |
+| 20 years | heavy tails by anomaly | 40 | 0.65 | 0.25 |
+
+The holdout can detect drift with a half-life of about twenty years or less in roughly two to four cases out of five, and it will often fail to show that using the drift lowers the error, even when it does. The reason is the haircut. An anomaly that keeps 42 percent of its expected return keeps 18 percent of the variance that a forecaster could track. This is known before the data are seen and is the reason for the order of H1 and H2 and for the third reading in Section 5. With 40 panels per row the standard error of an entry is up to 0.08.
 
 ## 8. Secondary analyses
 
