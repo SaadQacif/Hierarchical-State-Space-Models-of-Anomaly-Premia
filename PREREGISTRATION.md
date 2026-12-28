@@ -1,6 +1,6 @@
 # Preregistration
 
-Version 0.1, 28 December 2026. Draft, not frozen. No return of any anomaly has been downloaded or fitted. The figures in Section 7 come from synthetic panels.
+Version 0.2, 28 December 2026. Draft, not frozen. No return of any anomaly has been downloaded or fitted. The figures in Section 7 come from synthetic panels.
 
 ## 1. Question
 
@@ -14,7 +14,7 @@ Returns are the monthly long-short returns of the 212 predictors in the Open Sou
 
 Months run from January 1963 to December 2025. Each return is divided by a volatility known a month earlier: the square root of an exponentially weighted average of past squared returns with decay 0.97 per month, the value RiskMetrics (1996) uses for monthly data, started on the first 24 months, which are then dropped. The constant is fixed by convention and not tuned. Differences in log score between methods are the same for scaled and unscaled returns, because every method uses the same scale. A month in which a series is missing contributes nothing for that series.
 
-An anomaly may be forecast from the January after its year of publication, provided it then has at least 60 scaled months. Before that date a forecaster could not have known that this anomaly, among all those one might have tried, would be the one printed. Its appearance in the data set already reveals that its sample mean was high. The rule costs most of the early data: 13 of the 212 anomalies were published by the end of 1989, 84 by the end of 2004, 206 by the end of 2014, and only 28 percent of the anomaly-years between 1990 and 2009 fall after publication. Once an anomaly is admitted, its whole history is used, including the sample of the original paper, and the haircut $`s`$ carries the selection in that sample.
+An anomaly may be forecast from the January after its year of publication, provided it then has at least 60 scaled months. The code refuses to forecast an anomaly that fails either condition. Before that date a forecaster could not have known that this anomaly, among all those one might have tried, would be the one printed. Its appearance in the data set already reveals that its sample mean was high. The rule costs most of the early data: 13 of the 212 anomalies were published by the end of 1989, 84 by the end of 2004, 206 by the end of 2014, and only 28 percent of the anomaly-years between 1990 and 2009 fall after publication. Once an anomaly is admitted, its whole history is used, including the sample of the original paper, and the haircut $`s`$ carries the selection in that sample.
 
 ## 3. Periods
 
@@ -24,11 +24,13 @@ The holdout is unused by this study, but it is not unknown to its author. Work t
 
 ## 4. Models
 
-The drifting model is defined in `docs/theory.md`, Section 1. Expected returns, in units of monthly Sharpe ratio, follow a stationary first-order process around a common mean with persistence $`\phi = e^{-\gamma}`$ per year. The prior covariance has a market-wide, a category and an individual part, and loadings lower the expected return by a share $`s`$ after the original sample and by $`p`$ after publication. The hyperparameters $`(v_c, v_o, \gamma, s, p)`$ maximise the marginal likelihood of the data known on the first of January of each forecast year. The market-wide variance is set equal to the category variance, because a single market-wide path cannot identify it. The categories are the 34 economic labels in the documentation file. They were assigned without using return correlations, which clusters estimated on the full sample would not satisfy. An anomaly labelled "other" is its own category.
+The drifting model is defined in `docs/theory.md`, Section 1. Expected returns, in units of monthly Sharpe ratio, follow a stationary first-order process around a common mean with persistence $`\phi = e^{-\gamma}`$ per year. The prior covariance has a market-wide, a category and an individual part, and loadings lower the expected return by a share $`s`$ after the original sample and by $`p`$ after publication. The hyperparameters $`(v_c, v_o, \gamma, s, p)`$ maximise the marginal likelihood of the data known on the first of January of each forecast year. The market-wide variance is set equal to the category variance, because the data say almost nothing about it: without drift its information is bounded however many anomalies and years there are (Proposition 10 of the theory notes), and with drift one market-wide path has to supply it. This is an assumption, and two ablations drop it. The categories are the 34 economic labels in the documentation file. They were assigned without using return correlations, which clusters estimated on the full sample would not satisfy. An anomaly labelled "other" is its own category.
 
 The static model is the same with $`\gamma = 0`$. It keeps its haircuts, which makes it a harder opponent than shrinkage alone.
 
-All methods receive the same description of noise, estimated each January from deviations around calendar-year means. It has a covariance matrix, with correlations shrunk towards one value within and one value across categories (Schäfer and Strimmer, 2005), and one weight per month that measures how turbulent the month was across all anomalies. The weights matter: without them a turbulent month looks like a movement in expected returns, and a model with drift is favoured even when there is none. Neither estimate depends on whether expected returns drift from year to year.
+The two haircuts describe average declines after two dates. They are not a model of how papers are selected and carry no causal claim (Section 7 of the theory notes).
+
+All methods receive the same description of noise, estimated each January from deviations around calendar-year means. It has a covariance matrix, one weight per month that measures how turbulent the month was across all anomalies, and a tail index. Covariances are computed pair by pair from the months both series share, and correlations are then shrunk towards one value within and one value across categories (Schäfer and Strimmer, 2005), which keeps the matrix positive definite. The tail index is estimated by maximum likelihood together with the weights. Pairwise estimation with shrinkage was chosen over the EM algorithm for missing data, whose error is at most six percent lower in the comparison of `results/covariance.md`, because it has no iteration to converge and no likelihood in which hundreds of yearly means are incidental parameters. The weights matter: without them a turbulent month looks like a movement in expected returns, and a model with drift is favoured even when there is none.
 
 Six simpler rules complete the comparison: a zero forecast; the anomaly's own expanding mean; its original-sample mean cut by a decline estimated on all anomalies published so far, after McLean and Pontiff (2016); static shrinkage without haircuts; the average return of anomalies that pass the Benjamini and Hochberg (1995) procedure at a false discovery rate of 5 percent, with zero for the others; and static shrinkage on exponentially weighted history, after Marrow and Nagel (2024). The last has one tuning parameter, a half-life chosen on development data from ten values between 1 and 40 years. The drifting and static models have none.
 
@@ -40,23 +42,29 @@ Let $`m^s_t`$ and $`m^d_t`$ be the static and drifting forecasts, $`d_t = m^d_t 
 \beta = \frac{\sum_t \mathrm E\, d_t^\top C_t^{-1} e_t}{\sum_t \mathrm E\, d_t^\top C_t^{-1} d_t}.
 ```
 
-A value of zero means that the revisions made by the drifting model carry no information. One means that they come true on average. One half is the break-even point at which using them in full leaves the weighted squared error unchanged (Proposition 5 of the theory notes).
+A value of zero means that the revisions made by the drifting model carry no information. One means that they come true on average. One half is the break-even point at which using them in full leaves the weighted squared error unchanged (Proposition 7 of the theory notes). The estimate of the ratio is biased in finite samples, so every statement is tested on a moment and not on the estimate (Proposition 8).
 
-**H1, primary.** On the holdout, $`\beta > 0`$. It is supported if the two-sided 95 percent interval of Section 6 lies above zero.
+**H1, primary.** On the holdout, $`\sum_t\mathrm E\,a_t > 0`$ with $`a_t = d_t^\top C_t^{-1}e_t`$, which is $`\beta > 0`$.
 
-**H2, tested only if H1 is supported.** On the holdout, $`\beta > \tfrac12`$, that is, the drifting forecast has the lower weighted squared error. The fixed order keeps the error rate of the pair at 5 percent without a correction. The difference in joint log predictive density is reported beside it with the same kind of interval.
+**H2.** On the holdout, $`\sum_t\mathrm E(a_t - \tfrac12 b_t) > 0`$ with $`b_t = d_t^\top C_t^{-1}d_t`$, which is $`\beta > \tfrac12`$: the drifting forecast has the lower weighted squared error. The difference in joint log predictive density is reported beside it with the same kind of test.
 
-**H3.** For the average scaled return over the following twelve months, the drifting model has lower mean squared error than each of the six simpler rules. Six one-sided tests on the monthly series of differences, with Holm's correction.
+**H3.** For the average scaled return of a calendar year, forecast on its first of January, the drifting model has lower mean squared error than each of the six simpler rules. The eleven yearly differences do not overlap. Six one-sided $`t`$ tests with ten degrees of freedom, with Holm's correction.
 
-**H4.** Expected returns drift: the likelihood ratio statistic of $`\gamma = 0`$ on all data known in January 2015 exceeds the 95th percentile of its simulated null distribution. The parameter is on the boundary under the null, so no $`\chi^2`$ table applies. The null distribution comes from 999 panels drawn from the fitted static model with the same dates and missing months. Their noise is made of whole months of standardised residuals drawn from the data, because in the simulations a null distribution from Gaussian noise let the test reject too often when single anomalies had heavy tails. This test needs no holdout data.
+**H4.** Expected returns drift within the model: the likelihood ratio statistic of $`\gamma = 0`$ on all data known in January 2015 exceeds the 97.5th percentile of its simulated null distribution. The parameter is on the boundary under the null and the criterion uses an estimated noise covariance, so no $`\chi^2`$ table applies. The null distribution comes from 999 panels drawn from the fitted static model with the same dates and missing months, each put through the whole estimation, noise included. Their noise is made of whole months of standardised residuals drawn from the data, because in the simulations the critical value from Gaussian noise is too low when single anomalies have heavy tails. This test needs no holdout data.
+
+**Error control.** The confirmatory claims are H1, H2, the six comparisons of H3, and H4. H4 is tested alone at the one-sided level of 0.025. H1, H2 and H3 form a fixed sequence at 0.025: H2 is tested only if H1 is supported, and H3 only if H2 is, with Holm's correction inside H3. A fixed sequence makes an error only if it rejects the first true null in its order, so the sequence as a whole errs with probability at most 0.025, and by Bonferroni's inequality the chance of any false confirmatory claim is at most 5 percent if each test has its stated size (Bretz, Maurer, Brannath and Posch, 2009). H3 stands last on purpose. If using the drift does not lower the error relative to the static model, a win over simpler rules is due to shrinkage and not to drift. Tests that the sequence does not reach are reported as descriptive. Everything in Section 8 is descriptive.
 
 The estimate of $`\gamma`$ can be exactly zero. If it is zero in every holdout year, the two forecasts coincide, $`\beta`$ is not defined, and H1 counts as not supported.
 
-Each outcome has a reading fixed in advance. If H1 is supported, drift is detectable in forecasts out of sample. If the interval for $`\beta`$ lies wholly below one half, modelling drift in this way does not improve on constant expected returns at a monthly frequency, and that is the finding. If the interval contains both zero and one half, the holdout does not decide the matter, and the report says so in those words and gives the smallest $`\beta`$ it could have detected.
+Each outcome has a reading fixed in advance. If H1 is supported, the revisions that the drifting model makes predict part of the static model's errors out of sample. That is evidence about forecasts. Drift in expected returns would produce it, and so could a single break, a haircut of the wrong form or priced risk that changes slowly. The wording of the report will not go beyond this. If the confidence set for $`\beta`$ lies wholly below one half, modelling drift in this way does not improve on constant expected returns at a monthly frequency, and that is the finding. If the set contains both zero and one half, the holdout does not decide the matter, and the report says so in those words. An unbounded set is reported as such and means that the revisions were too small or too concentrated to be judged.
 
 ## 6. Inference
 
-For a given $`\beta_0`$ the monthly terms $`u_t = d_t^\top C_t^{-1}e_t - \beta_0\, d_t^\top C_t^{-1}d_t`$ are resampled in moving blocks of 12 months, 10,000 times, and the interval for $`\beta`$ is the set of $`\beta_0`$ for which the 95 percent interval of the mean of $`u_t`$ contains zero. Intervals with blocks of 6 and 24 months are reported beside it. The seed is 20150101. Months, not anomaly-months, are the resampling unit, since anomalies move together. A version of the slope that weights each month by its realised calmness is reported as a secondary figure. It needs symmetric noise to be valid, which the primary version does not.
+For a given $`\beta_0`$ the monthly terms $`x_t = a_t - \beta_0 b_t`$ are averaged within each of the eleven calendar years, and a $`t`$ test with ten degrees of freedom is applied to the eleven averages (Ibragimov and Müller, 2010). H1 uses $`\beta_0 = 0`$ and H2 uses $`\beta_0 = \tfrac12`$, each one-sided at 0.025. The decisions come from these two tests and not from the shape of an interval. The 95 percent confidence set for $`\beta`$ collects the values that the two-sided test does not reject. It is the solution of a quadratic inequality and may be an interval, the whole line or the line without an open interval (Proposition 9 of the theory notes).
+
+The test leaves dependence inside a year unrestricted and allows years to differ in variance. It assumes that yearly averages are close to independent and Gaussian, which is not proved for forecasts that learn from an expanding sample. Its size was therefore measured against nine bootstrap variants in nine processes, and it was the closest to nominal in each, with one-sided rates between 0.022 and 0.039 for a nominal 0.025 (`docs/inference_study.md`). The highest rates occur when volatility is persistent, which real returns are, so a $`p`$-value just below 0.025 will be described as borderline.
+
+A moving-block bootstrap of the same moments, with blocks of 6 months, 9,999 draws and seed 20150101, is reported beside the test. So is a version of the slope that weights each month by its realised calmness. That version needs symmetric noise to be valid, which the primary one does not. Neither changes a decision. Months, not anomaly-months, are the unit throughout, since anomalies move together.
 
 ## 7. Power
 
@@ -93,15 +101,15 @@ The data pipeline and the six rules have to exist and pass their tests, the half
 
 Benjamini, Y. and Hochberg, Y. (1995). Controlling the false discovery rate. *Journal of the Royal Statistical Society B* 57, 289-300.
 
+Bretz, F., Maurer, W., Brannath, W. and Posch, M. (2009). A graphical approach to sequentially rejective multiple test procedures. *Statistics in Medicine* 28(4), 586-604.
+
 Chen, A. Y. and Welch, I. (2026). What useful alphas? arXiv 2607.06502.
 
 Chen, A. Y. and Zimmermann, T. (2022). Open source cross-sectional asset pricing. *Critical Finance Review* 11(2), 207-264.
 
-Clark, T. E. and West, K. D. (2007). Approximately normal tests for equal predictive accuracy in nested models. *Journal of Econometrics* 138(1), 291-311.
-
 Fama, E. F. and French, K. R. (2015). A five-factor asset pricing model. *Journal of Financial Economics* 116(1), 1-22.
 
-Jensen, T. I., Kelly, B. and Pedersen, L. H. (2023). Is there a replication crisis in finance? *Journal of Finance* 78(5), 2465-2518.
+Ibragimov, R. and Müller, U. K. (2010). t-statistic based correlation and heterogeneity robust inference. *Journal of Business and Economic Statistics* 28(4), 453-468.
 
 Marrow, B. and Nagel, S. (2024). Real-time discovery and tracking of return-based anomalies. Working paper, October 2024.
 
@@ -110,7 +118,3 @@ McLean, R. D. and Pontiff, J. (2016). Does academic research destroy stock retur
 RiskMetrics (1996). *Technical Document*, 4th edition. J.P. Morgan and Reuters.
 
 Schäfer, J. and Strimmer, K. (2005). A shrinkage approach to large-scale covariance matrix estimation and implications for functional genomics. *Statistical Applications in Genetics and Molecular Biology* 4(1), article 32.
-
-Shephard, N. G. and Harvey, A. C. (1990). On the probability of estimating a deterministic component in the local level model. *Journal of Time Series Analysis* 11(4), 339-347.
-
-Smith, S. C. and Timmermann, A. (2022). Have risk premia vanished? *Journal of Financial Economics* 145(2), 553-576.
