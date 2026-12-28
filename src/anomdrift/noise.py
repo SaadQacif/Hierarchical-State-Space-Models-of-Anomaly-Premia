@@ -11,19 +11,27 @@ from dataclasses import dataclass
 from itertools import pairwise
 
 import numpy as np
+from scipy.optimize import minimize_scalar
+from scipy.special import gammaln
 
 from anomdrift.panel import Panel
 
-TAIL = 5.0
+TAIL_RANGE = (2.1, 1e4)
 
 
 @dataclass(frozen=True)
 class Noise:
-    """Noise in month t is N(0, cov / weight_t). ``typical`` is the average of 1 / weight."""
+    """Noise in month t is N(0, cov / weight_t).
+
+    ``typical`` times ``cov`` has the average variance of the past months, estimated without
+    weights and therefore without bias. It describes a month whose size is not known yet.
+    ``tail`` is the estimated degrees of freedom of the size of months.
+    """
 
     cov: np.ndarray
     weight: np.ndarray
     typical: float
+    tail: float
 
 
 def pooled_covariance(panel: Panel) -> tuple[np.ndarray, np.ndarray]:
@@ -88,21 +96,26 @@ def _quadratics(panel: Panel, cov: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return quadratic, count
 
 
-def shrunk_covariance(panel: Panel, floor: float = 0.02) -> np.ndarray:
+def shrunk_covariance(panel: Panel) -> np.ndarray:
+    return shrink(*pooled_covariance(panel), panel.cluster)
+
+
+def shrink(
+    cov: np.ndarray, dof: np.ndarray, cluster: np.ndarray, floor: float = 0.02
+) -> np.ndarray:
     """Shrink pairwise correlations towards one value within and one value across clusters.
 
     The intensity is the Schaefer-Strimmer plug-in: the summed sampling variance of the
     correlations over their summed squared distance from the target. Pairs that never overlap
     take the target. Eigenvalues are floored so that the result is usable for conditioning.
     """
-    cov, dof = pooled_covariance(panel)
     sd = np.sqrt(np.diag(cov))
     if not np.all(np.isfinite(sd)) or np.any(sd <= 0):
         raise ValueError("every anomaly needs at least two months in some year")
     corr = cov / np.outer(sd, sd)
-    n = panel.n
+    n = cluster.size
     known = (dof >= 24) & ~np.eye(n, dtype=bool)
-    same = panel.cluster[:, None] == panel.cluster[None, :]
+    same = cluster[:, None] == cluster[None, :]
     target = np.zeros((n, n))
     for group in (same, ~same):
         pick = group & known
@@ -121,43 +134,46 @@ def shrunk_covariance(panel: Panel, floor: float = 0.02) -> np.ndarray:
     return out * np.outer(sd, sd)
 
 
-def month_weight(quadratic, count):
-    """Posterior mean of the precision of a month under Student noise with ``TAIL`` degrees.
+def month_weight(quadratic, count, tail: float):
+    """Posterior mean of the precision of a month under Student noise with ``tail`` degrees.
 
     ``quadratic`` is e' C^-1 e for the ``count`` series present. With many series the prior
     hardly matters and the weight is close to count / quadratic.
     """
-    return (TAIL + count) / (TAIL + quadratic)
+    return (tail + count) / (tail + quadratic)
 
 
-def _level(panel: Panel, cov: np.ndarray) -> float:
-    """Factor that makes the average noise variance equal to its unbiased estimate.
+def _tail_index(quadratic: np.ndarray, count: np.ndarray) -> float:
+    """Degrees of freedom that maximise the multivariate Student density of the months."""
+    q, m = quadratic[count > 0], count[count > 0]
 
-    Weights are shrunk towards one, more so when few series measure the size of a month, and
-    this pulls the level of noise down by several percent in small cross-sections. The unweighted
-    within-year variances have no such bias.
-    """
-    flat, dof = pooled_covariance(panel.weighted(np.ones(len(panel.year))))
-    share = np.diag(dof) / np.diag(dof).sum()
-    return float(share @ (np.diag(flat) / np.diag(cov)))
+    def loss(log_tail: float) -> float:
+        nu = np.exp(log_tail)
+        density = gammaln((nu + m) / 2) - gammaln(nu / 2) - 0.5 * m * np.log(nu)
+        return float(-np.sum(density - 0.5 * (nu + m) * np.log1p(q / nu)))
+
+    return float(np.exp(minimize_scalar(loss, bounds=np.log(TAIL_RANGE), method="bounded").x))
 
 
-def estimate_noise(panel: Panel, rounds: int = 20, tolerance: float = 0.01) -> Noise:
-    """Alternate between the covariance given the weights and the weights given the covariance.
+def estimate_noise(panel: Panel, rounds: int = 50, tolerance: float = 0.01) -> Noise:
+    """Maximum likelihood for Student noise with one precision per month, by alternation.
 
-    Only the ratio cov / weight_t matters, so weights are scaled to average one in each round.
-    At the end the level is set by ``_level``.
+    Each round updates the covariance given the weights, the tail index given the size of the
+    months, and the weights given both. Dividing the weights by their average is the expanded
+    step of Liu, Rubin and Wu (1998), which has the same fixed point and gets there faster.
     """
     weight = np.ones(len(panel.year))
+    raw, dof = pooled_covariance(panel.weighted(weight))
+    share = np.diag(dof) / np.diag(dof).sum()
     for _ in range(rounds):
         current = panel.weighted(weight)
         cov = shrunk_covariance(current)
         quadratic, count = _quadratics(current, cov)
-        new = np.where(count > 0, month_weight(quadratic, count), 1.0)
+        tail = _tail_index(quadratic, count)
+        new = np.where(count > 0, month_weight(quadratic, count, tail), 1.0)
         new /= new.mean()
         change = np.max(np.abs(np.log(new / weight)))
         weight = new
         if change < tolerance:
-            typical = float(np.mean(1.0 / weight))
-            return Noise(cov * _level(panel, cov * typical), weight, typical)
+            return Noise(cov, weight, float(share @ (np.diag(raw) / np.diag(cov))), tail)
     raise RuntimeError(f"the noise estimate did not settle in {rounds} rounds")

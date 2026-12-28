@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.optimize import minimize
+from scipy.optimize import OptimizeResult, minimize
 
 from anomdrift.model import Filter, Hyper, check_noise, run
 from anomdrift.panel import Panel, blocks
@@ -117,19 +117,22 @@ def fit_nested(
 ) -> NestedFit:
     """Fit the static and the drifting model so that neither gains from a better search.
 
-    The drifting search starts at the static optimum with several drift rates and also at a rate
-    of zero, so it cannot end below the static optimum. The static search is then repeated from
-    the remaining coordinates of the drifting optimum, because a static optimum that was missed
-    would inflate the likelihood ratio.
+    The drifting search starts at the static optimum with several drift rates. If none of them
+    ends above the static optimum, it starts there with a rate of zero, so it cannot end below.
+    The static search is repeated from the remaining coordinates of the drifting optimum, because
+    a static optimum that was missed would inflate the likelihood ratio.
     """
     problem = _Problem(panel, noise, haircut)
+
+    def lowest(solutions: list) -> OptimizeResult:
+        return min(solutions, key=lambda pair: pair[0].fun)[0]
+
     static = [problem.solve(problem.first, 0.0)]
     seed = static[0][0].x
-    moving = [problem.solve(np.append(seed, g / GAMMA_UNIT), None) for g in (0.0, *starts)]
-    best = min(moving, key=lambda pair: pair[0].fun)[0].x
-    static.append(problem.solve(best[:-1], 0.0))
-    if static[1][0].fun < static[0][0].fun:
-        moving.append(problem.solve(np.append(static[1][0].x, 0.0), None))
+    moving = [problem.solve(np.append(seed, g / GAMMA_UNIT), None) for g in starts]
+    static.append(problem.solve(lowest(moving).x[:-1], 0.0))
+    if lowest(moving).fun > lowest(static).fun:
+        moving.append(problem.solve(np.append(lowest(static).x, 0.0), None))
     return NestedFit(problem.fit(static, drift=False), problem.fit(moving, drift=True))
 
 

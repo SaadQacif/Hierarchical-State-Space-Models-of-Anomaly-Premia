@@ -91,7 +91,7 @@ def real_time_scores(
                     continue
                 own = noise.cov[np.ix_(present, present)]
                 gap = current.y[t, present] - average[present]
-                weight = month_weight(gap @ np.linalg.solve(own, gap), present.size)
+                weight = month_weight(gap @ np.linalg.solve(own, gap), present.size, noise.tail)
                 month = Panel(
                     current.y[[t]],
                     current.year[[t]],

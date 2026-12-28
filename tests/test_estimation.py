@@ -164,14 +164,19 @@ def test_pooled_covariance_is_unbiased_with_missing_months_and_weights():
     np.testing.assert_allclose(total / reps, truth, atol=0.025)
 
 
-@pytest.mark.parametrize("tail", [None, 5.0])
-def test_noise_level_is_unbiased_in_a_small_cross_section(tail):
+@pytest.mark.parametrize(("tail", "scale"), [(None, 1.0), (5.0, 0.6)])
+def test_noise_level_and_tail_in_a_small_cross_section(tail, scale):
+    """With weights that average one, C is the Student scale matrix: 3/5 of the covariance."""
     d = design(10, 25, 2)
     truth = block_noise(d.cluster, 0.5, 0.1)
-    level = []
+    level, average, tails = [], [], []
     for seed in range(60):
         rng = np.random.default_rng(seed)
         panel, _ = draw(d, Hyper(0, 0, 0), 0.0, truth, rng, tail)
         got = estimate_noise(panel)
-        level.append(got.typical * np.diag(got.cov).mean())
-    assert np.mean(level) == pytest.approx(1.0, abs=4 * np.std(level) / np.sqrt(60))
+        level.append(np.diag(got.cov).mean())
+        average.append(got.typical * np.diag(got.cov).mean())
+        tails.append(got.tail)
+    assert np.mean(level) == pytest.approx(scale, rel=0.03)
+    assert np.mean(average) == pytest.approx(1.0, abs=4 * np.std(average) / np.sqrt(60))
+    assert np.median(tails) > 40 if tail is None else 4.0 < np.median(tails) < 6.5
