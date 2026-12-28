@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from anomdrift.fit import fit
+from anomdrift.fit import fit_nested
 from anomdrift.forecast import real_time_scores
 from anomdrift.metadata import signal_doc
 from anomdrift.model import Hyper
@@ -50,8 +50,8 @@ def replicate(cell: str, rep: int, design: Design) -> dict:
     known = panel.known_at(FIRST)
     noise_now = estimate_noise(known)
     known, estimate = known.weighted(noise_now.weight), noise_now.cov
-    static = fit(known, estimate, drift=False)
-    moving = fit(known, estimate, drift=True, starts=(0.1,))
+    nested = fit_nested(known, estimate, starts=(0.1,))
+    static, moving = nested.static, nested.drifting
     rules = {
         "drift": lambda *_: moving.hyper,
         "static": lambda *_: static.hyper,
@@ -63,7 +63,7 @@ def replicate(cell: str, rep: int, design: Design) -> dict:
         "cell": cell,
         "rep": rep,
         "converged": bool(static.converged and moving.converged),
-        "lr": 2.0 * (moving.log_likelihood - static.log_likelihood),
+        "lr": nested.likelihood_ratio,
         "gamma": moving.hyper.gamma,
         "v_cluster": moving.hyper.v_cluster,
         "v_own": moving.hyper.v_own,

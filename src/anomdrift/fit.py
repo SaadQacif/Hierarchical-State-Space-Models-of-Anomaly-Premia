@@ -1,7 +1,8 @@
-"""Empirical Bayes: hyperparameters that maximise the marginal likelihood of the past.
+"""Empirical Bayes: hyperparameters that maximise the marginal density of the past.
 
-One market-wide path cannot identify its own variance, so v_common is tied to v_cluster: the
-market-wide deviation is treated as one more draw from the distribution of cluster deviations.
+One market-wide path carries almost no information about its own variance (docs/theory.md,
+Section 6), so v_common is tied to v_cluster: the market-wide deviation is treated as one more
+draw from the distribution of cluster deviations.
 """
 
 from __future__ import annotations
@@ -11,74 +12,142 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.optimize import minimize
 
-from anomdrift.model import Filter, Hyper, run
+from anomdrift.model import Filter, Hyper, check_noise, run
 from anomdrift.panel import Panel, blocks
 
 VARIANCE_UNIT, GAMMA_UNIT = 0.005, 0.1
 VARIANCE_MAX, GAMMA_MAX = 0.25, 3.0
-# The log likelihood is of order 1e4, so a difference step near machine precision would drown the
-# gradient in rounding error. Coordinates are scaled to order one. TOLERANCE is in log likelihood.
+# The criterion is of order 1e4, so a difference step near machine precision would drown the
+# gradient in rounding error. Coordinates are scaled to order one. TOLERANCE is in log density.
 STEP, TOLERANCE = 1e-4, 1e-3
 
 
 @dataclass(frozen=True)
 class Fit:
+    """A maximum of the criterion, with what is needed to judge it.
+
+    ``log_likelihood`` leaves out the constant that depends only on the noise covariance.
+    ``slope`` is the largest derivative that a feasible move could still follow, per unit of the
+    scaled coordinates. ``start_spread`` is the difference between the best and the worst optimum
+    over the starting points. ``at_bound`` names the coordinates that sit on a bound.
+    """
+
     hyper: Hyper
     log_likelihood: float
-    """Up to the constant that depends only on the noise covariance."""
     converged: bool
     evaluations: int
+    slope: float
+    start_spread: float
+    at_bound: tuple[str, ...]
 
 
-def _hyper(x: np.ndarray, haircut: bool, drift: bool) -> Hyper:
-    v_cluster, v_own = x[:2] * VARIANCE_UNIT
-    s, p = (x[2], x[3]) if haircut else (0.0, 0.0)
-    return Hyper(v_cluster, v_cluster, v_own, x[-1] * GAMMA_UNIT if drift else 0.0, s, p)
+@dataclass(frozen=True)
+class NestedFit:
+    static: Fit
+    drifting: Fit
+
+    @property
+    def likelihood_ratio(self) -> float:
+        return 2.0 * (self.drifting.log_likelihood - self.static.log_likelihood)
 
 
-def fit(
-    panel: Panel,
-    noise: np.ndarray,
-    drift: bool,
-    haircut: bool = True,
-    starts: tuple[float, ...] = (0.03, 0.3),
-) -> Fit:
-    """Maximum marginal likelihood, by bounded quasi-Newton from fixed starting points;
-    ``starts`` lists those of gamma.
+class _Problem:
+    """The criterion in scaled coordinates (v_cluster, v_own[, s, p][, gamma])."""
 
-    A drifting fit is never allowed to be worse than the static one: the static optimum is one
-    of its starting points, and it is returned when no drift improves on it.
-    """
-    data = blocks(panel)
+    def __init__(self, panel: Panel, noise: np.ndarray, haircut: bool) -> None:
+        check_noise(noise, panel.n)
+        self.cluster, self.noise, self.haircut = panel.cluster, noise, haircut
+        self.data = blocks(panel)
+        self.evaluations = 0
+        self.names = ("v_cluster", "v_own", *(("haircut_sample", "haircut_published") * haircut))
+        self.bounds = [(0.0, VARIANCE_MAX / VARIANCE_UNIT)] * 2 + [(-1.0, 1.0)] * (2 * haircut)
+        self.first = np.array([1.0, 1.0] + [0.2, 0.4] * haircut)
 
-    def loss(x: np.ndarray, moving: bool) -> float:
-        filt = Filter(_hyper(x, haircut, moving), panel.cluster, noise)
-        return -run(filt, data)
+    def hyper(self, x: np.ndarray, gamma: float) -> Hyper:
+        s, p = (x[2], x[3]) if self.haircut else (0.0, 0.0)
+        v_cluster, v_own = x[:2] * VARIANCE_UNIT
+        return Hyper(v_cluster, v_cluster, v_own, gamma, s, p)
 
-    bounds = [(0.0, VARIANCE_MAX / VARIANCE_UNIT)] * 2 + [(-1.0, 1.0)] * (2 * haircut)
-    first = np.array([1.0, 1.0] + [0.2, 0.4] * haircut)
-    options = {"maxiter": 100, "eps": STEP}
+    def value(self, x: np.ndarray, gamma: float) -> float:
+        self.evaluations += 1
+        return run(Filter(self.hyper(x, gamma), self.cluster, self.noise), self.data)
 
-    def solve(x0: np.ndarray, moving: bool, box: list[tuple[float, float]]):
-        size = max(abs(loss(x0, moving)), 1.0)
-        return minimize(
-            loss,
-            x0,
-            args=(moving,),
-            method="L-BFGS-B",
-            bounds=box,
-            options=options | {"ftol": TOLERANCE / size, "gtol": 1e-3},
+    def solve(self, start: np.ndarray, gamma: float | None):
+        """Maximise from ``start``; the last coordinate is gamma when ``gamma`` is None."""
+
+        def loss(x: np.ndarray) -> float:
+            if gamma is None:
+                return -self.value(x[:-1], x[-1] * GAMMA_UNIT)
+            return -self.value(x, gamma)
+
+        bounds = self.bounds + ([(0.0, GAMMA_MAX / GAMMA_UNIT)] if gamma is None else [])
+        size = max(abs(loss(start)), 1.0)
+        options = {"maxiter": 100, "eps": STEP, "ftol": TOLERANCE / size, "gtol": 1e-3}
+        return minimize(loss, start, method="L-BFGS-B", bounds=bounds, options=options), bounds
+
+    def fit(self, solutions: list, drift: bool) -> Fit:
+        best, bounds = min(solutions, key=lambda pair: pair[0].fun)
+        low, high = np.array(bounds).T
+        gradient = np.asarray(best.jac, dtype=float)
+        blocked = ((best.x <= low) & (gradient > 0)) | ((best.x >= high) & (gradient < 0))
+        names = self.names + (("gamma",) if drift else ())
+        on_bound = (best.x <= low) | (best.x >= high)
+        x, gamma = (best.x[:-1], best.x[-1] * GAMMA_UNIT) if drift else (best.x, 0.0)
+        return Fit(
+            self.hyper(x, gamma),
+            float(-best.fun),
+            bool(best.success),
+            self.evaluations,
+            float(np.max(np.abs(np.where(blocked, 0.0, gradient)))),
+            float(max(s.fun for s, _ in solutions) - best.fun),
+            tuple(name for name, flag in zip(names, on_bound, strict=True) if flag),
         )
 
-    static = solve(first, False, bounds)
-    if not drift:
-        return Fit(_hyper(static.x, haircut, False), -static.fun, bool(static.success), static.nfev)
-    best_x, best_f, converged = np.append(static.x, 0.0), static.fun, bool(static.success)
-    evaluations = static.nfev
-    for gamma in starts:
-        box = [*bounds, (0.0, GAMMA_MAX / GAMMA_UNIT)]
-        moving = solve(np.append(static.x, gamma / GAMMA_UNIT), True, box)
-        evaluations += moving.nfev
-        if moving.fun < best_f:
-            best_x, best_f, converged = moving.x, moving.fun, bool(moving.success)
-    return Fit(_hyper(best_x, haircut, True), -best_f, converged, evaluations)
+
+def fit_static(panel: Panel, noise: np.ndarray, haircut: bool = True) -> Fit:
+    problem = _Problem(panel, noise, haircut)
+    return problem.fit([problem.solve(problem.first, 0.0)], drift=False)
+
+
+def fit_nested(
+    panel: Panel,
+    noise: np.ndarray,
+    haircut: bool = True,
+    starts: tuple[float, ...] = (0.03, 0.3),
+) -> NestedFit:
+    """Fit the static and the drifting model so that neither gains from a better search.
+
+    The drifting search starts at the static optimum with several drift rates and also at a rate
+    of zero, so it cannot end below the static optimum. The static search is then repeated from
+    the remaining coordinates of the drifting optimum, because a static optimum that was missed
+    would inflate the likelihood ratio.
+    """
+    problem = _Problem(panel, noise, haircut)
+    static = [problem.solve(problem.first, 0.0)]
+    seed = static[0][0].x
+    moving = [problem.solve(np.append(seed, g / GAMMA_UNIT), None) for g in (0.0, *starts)]
+    best = min(moving, key=lambda pair: pair[0].fun)[0].x
+    static.append(problem.solve(best[:-1], 0.0))
+    if static[1][0].fun < static[0][0].fun:
+        moving.append(problem.solve(np.append(static[1][0].x, 0.0), None))
+    return NestedFit(problem.fit(static, drift=False), problem.fit(moving, drift=True))
+
+
+def drift_profile(
+    panel: Panel, noise: np.ndarray, rates: np.ndarray, haircut: bool = True
+) -> np.ndarray:
+    """Criterion maximised over the other coordinates at each drift rate.
+
+    Neighbouring rates start from each other's solution, first upwards and then downwards, and
+    the better value is kept.
+    """
+    problem = _Problem(panel, noise, haircut)
+    order = np.argsort(rates)
+    best = np.full(len(rates), -np.inf)
+    for sweep in (order, order[::-1]):
+        x = problem.first
+        for i in sweep:
+            solution = problem.solve(x, float(rates[i]))[0]
+            x = solution.x
+            best[i] = max(best[i], -solution.fun)
+    return best

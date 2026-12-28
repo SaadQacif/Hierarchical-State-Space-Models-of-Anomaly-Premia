@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 IN_SAMPLE, POST_SAMPLE, POST_PUBLICATION = 0, 1, 2
+MIN_MONTHS = 60
 
 
 @dataclass(frozen=True)
@@ -32,12 +33,20 @@ class Panel:
         months, n = self.y.shape
         if self.weight is None:
             object.__setattr__(self, "weight", np.ones(months))
-        if self.weight.shape != (months,) or not np.all(self.weight > 0):
-            raise ValueError("weight needs one positive entry per row of y")
+        if self.weight.shape != (months,) or not np.all(
+            np.isfinite(self.weight) & (self.weight > 0)
+        ):
+            raise ValueError("weight needs one positive finite entry per row of y")
         if self.year.shape != (months,):
             raise ValueError("year needs one entry per row of y")
-        if np.any(np.diff(self.year) < 0) or np.any(np.diff(self.year) > 1):
+        if not np.issubdtype(self.year.dtype, np.integer):
+            raise ValueError("year must hold integers")
+        step = np.diff(self.year)
+        if np.any(step < 0) or np.any(step > 1):
             raise ValueError("rows must be consecutive months in time order")
+        _, rows = np.unique(self.year, return_counts=True)
+        if np.any(rows > 12) or np.any(rows[1:-1] != 12):
+            raise ValueError("every year needs twelve rows, except a partial first or last one")
         for name in ("sample_end", "published", "cluster"):
             if getattr(self, name).shape != (n,):
                 raise ValueError(f"{name} needs one entry per column of y")
@@ -58,13 +67,20 @@ class Panel:
     def weighted(self, weight: np.ndarray) -> Panel:
         return replace(self, weight=weight)
 
-    def known_at(self, year: int) -> Panel:
+    def eligible(self, year: int, min_months: int = MIN_MONTHS) -> np.ndarray:
+        """Anomalies that may be forecast from 1 January of ``year``.
+
+        They were published in an earlier year and have at least ``min_months`` observed months.
+        """
+        months = np.sum(~np.isnan(self.y[self.year < year]), axis=0)
+        return (self.published < year) & (months >= min_months)
+
+    def known_at(self, year: int, min_months: int = MIN_MONTHS) -> Panel:
         """What a forecaster holds on 1 January of ``year``.
 
-        Rows stop at the previous December and columns are the anomalies published by then.
+        Rows stop at the previous December and columns are the eligible anomalies.
         """
-        rows = self.year < year
-        columns = self.published < year
+        rows, columns = self.year < year, self.eligible(year, min_months)
         return Panel(
             self.y[np.ix_(rows, columns)],
             self.year[rows],

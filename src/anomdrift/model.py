@@ -14,7 +14,7 @@ likelihood.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 
 import numpy as np
 from scipy.linalg import cho_factor, solve_triangular
@@ -37,6 +37,8 @@ class Hyper:
     mu_sd: float = 1.0
 
     def __post_init__(self) -> None:
+        if not all(np.isfinite(getattr(self, f.name)) for f in fields(self)):
+            raise ValueError("hyperparameters must be finite")
         if min(self.v_common, self.v_cluster, self.v_own, self.gamma) < 0 or self.mu_sd <= 0:
             raise ValueError("variances and gamma cannot be negative and mu_sd must be positive")
 
@@ -58,6 +60,23 @@ def prior_covariance(hyper: Hyper, cluster: np.ndarray) -> np.ndarray:
     return hyper.v_common + hyper.v_cluster * same + hyper.v_own * np.eye(cluster.size)
 
 
+def check_noise(noise: np.ndarray, n: int, condition: float = 1e6) -> None:
+    """Refuse a noise covariance that the filter could not use accurately.
+
+    Up to a condition number of about 1e6 the subtractive update below agrees with a square-root
+    filter to ten digits or better (tests/test_numerics.py). The estimator stays far inside.
+    """
+    if noise.shape != (n, n):
+        raise ValueError(f"the noise covariance must be {n} by {n}")
+    if not np.all(np.isfinite(noise)):
+        raise ValueError("the noise covariance must be finite")
+    if not np.allclose(noise, noise.T, rtol=0.0, atol=1e-10 * np.abs(noise).max()):
+        raise ValueError("the noise covariance must be symmetric")
+    values = np.linalg.eigvalsh(noise)
+    if values[0] <= 0 or values[-1] > condition * values[0]:
+        raise ValueError("the noise covariance is not positive definite or is nearly singular")
+
+
 @dataclass
 class State:
     """Gaussian belief about (mu, u)."""
@@ -70,6 +89,8 @@ class Filter:
     """Exact Gaussian filtering for a fixed set of anomalies, hyperparameters and noise."""
 
     def __init__(self, hyper: Hyper, cluster: np.ndarray, noise: np.ndarray) -> None:
+        if noise.shape != (cluster.size, cluster.size):
+            raise ValueError("the noise covariance does not match the number of anomalies")
         self.hyper = hyper
         self.noise = noise
         self.v = prior_covariance(hyper, cluster)
@@ -82,15 +103,18 @@ class Filter:
 
     def next_year(self, years: int = 1) -> None:
         """Move the state forward by whole years. The prior is stationary, so gaps are exact."""
-        phi = self.hyper.phi**years
-        if phi == 1.0 or years == 0:
+        if years < 0:
+            raise ValueError("the filter cannot move back in time")
+        elapsed = self.hyper.gamma * years
+        if elapsed == 0.0:
             return
+        phi = np.exp(-elapsed)
         mean, cov = self.state.mean, self.state.cov
         mean[1:] *= phi
         cov[0, 1:] *= phi
         cov[1:, 0] *= phi
         cov[1:, 1:] *= phi**2
-        cov[1:, 1:] += (1.0 - phi**2) * self.v
+        cov[1:, 1:] += -np.expm1(-2.0 * elapsed) * self.v
 
     def predict(self, present: np.ndarray, stage: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Mean and covariance of the expected returns h * theta of the listed anomalies."""
@@ -133,7 +157,12 @@ def run(filt: Filter, data: list[Block], year: int | None = None) -> float:
 
 
 def log_likelihood(hyper: Hyper, panel: Panel, noise: np.ndarray) -> float:
-    """Log density of every monthly return in the panel."""
+    """Log density of every monthly return, for a given noise covariance and given weights.
+
+    With both estimated from the same returns the value is a plug-in criterion and not a
+    likelihood (docs/theory.md, Section 1.2).
+    """
+    check_noise(noise, panel.n)
     data = blocks(panel, scatter=True)
     total = run(Filter(hyper, panel.cluster, noise), data)
     return total + within_block_constant(data, noise)

@@ -2,8 +2,7 @@ import numpy as np
 import pytest
 from scipy.stats import chi2
 
-from anomdrift.fit import fit
-from anomdrift.inference import moving_block_bootstrap, slope_interval
+from anomdrift.fit import drift_profile, fit_nested, fit_static
 from anomdrift.metadata import cluster_codes
 from anomdrift.model import Filter, Hyper, run
 from anomdrift.noise import estimate_noise, pooled_covariance, shrunk_covariance
@@ -90,7 +89,8 @@ def test_fit_recovers_drift_and_nests_static():
     truth = Hyper(0.01, 0.01, 0.03, 0.1, 0.0, 0.5)
     noise = np.eye(d.n)
     panel, _ = draw(d, truth, 0.15, noise, np.random.default_rng(5))
-    moving, static = fit(panel, noise, drift=True), fit(panel, noise, drift=False)
+    nested = fit_nested(panel, noise)
+    moving, static = nested.drifting, nested.static
     assert moving.converged and static.converged
     at_truth = run(Filter(truth, panel.cluster, noise), blocks(panel))
     assert 0.0 <= 2 * (moving.log_likelihood - at_truth) < chi2(5).ppf(0.999)
@@ -100,41 +100,78 @@ def test_fit_recovers_drift_and_nests_static():
     assert static.hyper.gamma == 0.0
 
 
-def test_block_bootstrap_covers_an_autocorrelated_mean():
-    rng = np.random.default_rng(6)
-    hits, reps = 0, 400
-    for _ in range(reps):
-        e = rng.normal(size=260)
-        x = e[1:] + 0.5 * e[:-1]
-        ci = moving_block_bootstrap(x, 12, 400, rng)
-        hits += ci.low <= 0.0 <= ci.high
-    assert 0.88 <= hits / reps <= 0.98
-
-
-def test_block_bootstrap_of_a_constant_is_a_point():
-    ci = moving_block_bootstrap(np.full(50, 2.0), 7, 100, np.random.default_rng(0))
-    assert (ci.low, ci.mean, ci.high) == pytest.approx((2.0, 2.0, 2.0))
-    with pytest.raises(ValueError):
-        moving_block_bootstrap(np.ones(5), 6, 10, np.random.default_rng(0))
-
-
 def test_uncategorised_anomalies_stand_alone():
     assert cluster_codes(["value", "other", "value", "other"]) == [0, 1, 0, 2]
 
 
-def test_slope_interval_covers_and_agrees_with_the_mean_test():
-    rng = np.random.default_rng(7)
-    hits, reps = 0, 300
+@pytest.mark.parametrize("seed", range(4))
+def test_drifting_optimum_is_never_below_the_static_one(seed):
+    d = design(12, 30, 4)
+    hyper = Hyper(0.002, 0.002, 0.005, 0.0 if seed % 2 else 0.1, 0.2, 0.5)
+    noise = block_noise(d.cluster, 0.4, 0.05)
+    panel, _ = draw(d, hyper, 0.15, noise, np.random.default_rng(20 + seed))
+    nested = fit_nested(panel, noise)
+    assert nested.likelihood_ratio >= -1e-9
+    assert nested.static.log_likelihood >= fit_static(panel, noise).log_likelihood - 1e-9
+    again = run(Filter(nested.drifting.hyper, panel.cluster, noise), blocks(panel))
+    assert again == pytest.approx(nested.drifting.log_likelihood, abs=1e-9)
+    if nested.drifting.hyper.gamma == 0.0:
+        assert "gamma" in nested.drifting.at_bound
+
+
+def test_profile_brackets_the_fits():
+    d = design(12, 30, 4)
+    noise = np.eye(12)
+    hyper = Hyper(0.01, 0.01, 0.03, 0.1, 0.0, 0.5)
+    panel, _ = draw(d, hyper, 0.15, noise, np.random.default_rng(30))
+    nested = fit_nested(panel, noise)
+    rates = np.array([0.0, 0.02, nested.drifting.hyper.gamma, 0.5, 2.0])
+    profile = drift_profile(panel, noise, rates)
+    assert profile[0] == pytest.approx(nested.static.log_likelihood, abs=0.01)
+    assert profile[2] == pytest.approx(nested.drifting.log_likelihood, abs=0.01)
+    assert np.all(profile <= nested.drifting.log_likelihood + 0.01)
+
+
+def test_covariance_survives_a_mask_that_changes_every_month():
+    """Rows never repeat their pattern, yet each series keeps years of usable months."""
+    d = design(8, 40, 2)
+    truth = block_noise(d.cluster, 0.5, 0.1)
+    panel, _ = draw(d, Hyper(0, 0, 0), 0.1, truth, np.random.default_rng(10))
+    y = panel.y.copy()
+    y[np.arange(480), np.arange(480) % 8] = np.nan
+    broken = Panel(y, panel.year, panel.sample_end, panel.published, panel.cluster)
+    cov, dof = pooled_covariance(broken)
+    assert dof.min() > 300
+    np.testing.assert_allclose(cov, truth, atol=0.2)
+    got = estimate_noise(broken)
+    assert np.linalg.eigvalsh(got.cov)[0] > 0
+    np.testing.assert_allclose(got.cov * got.typical, truth, atol=0.2)
+
+
+def test_pooled_covariance_is_unbiased_with_missing_months_and_weights():
+    rng = np.random.default_rng(11)
+    truth = block_noise(np.array([0, 0, 1]), 0.6, 0.2)
+    weight = rng.gamma(3.0, 1 / 3, 24)
+    mask = rng.random((24, 3)) < 0.3
+    root, total = np.linalg.cholesky(truth), np.zeros((3, 3))
+    year, far = np.repeat([2000, 2001], 12), np.full(3, 2100)
+    level = rng.normal(size=(2, 3)).repeat(12, axis=0)
+    reps = 4000
     for _ in range(reps):
-        square = rng.chisquare(4, 132) / 4
-        cross = 0.7 * square + rng.normal(size=132)
-        ci = slope_interval(cross, square, 6, 400, np.random.default_rng(1))
-        plain = moving_block_bootstrap(cross, 6, 400, np.random.default_rng(1))
-        assert (ci.low > 0) == (plain.low > 0)
-        hits += ci.low <= 0.7 <= ci.high
-    assert 0.88 <= hits / reps <= 0.98
+        y = level + (rng.normal(size=(24, 3)) @ root.T) / np.sqrt(weight)[:, None]
+        y[mask] = np.nan
+        total += pooled_covariance(Panel(y, year, far, far, np.zeros(3, int), weight))[0]
+    np.testing.assert_allclose(total / reps, truth, atol=0.025)
 
 
-def test_slope_interval_rejects_identical_forecasts():
-    with pytest.raises(ValueError):
-        slope_interval(np.zeros(24), np.zeros(24), 6, 10, np.random.default_rng(0))
+@pytest.mark.parametrize("tail", [None, 5.0])
+def test_noise_level_is_unbiased_in_a_small_cross_section(tail):
+    d = design(10, 25, 2)
+    truth = block_noise(d.cluster, 0.5, 0.1)
+    level = []
+    for seed in range(60):
+        rng = np.random.default_rng(seed)
+        panel, _ = draw(d, Hyper(0, 0, 0), 0.0, truth, rng, tail)
+        got = estimate_noise(panel)
+        level.append(got.typical * np.diag(got.cov).mean())
+    assert np.mean(level) == pytest.approx(1.0, abs=4 * np.std(level) / np.sqrt(60))

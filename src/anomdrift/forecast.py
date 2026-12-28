@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.linalg import solve_triangular
 
-from anomdrift.model import LOG_2PI, Filter, Hyper, run
+from anomdrift.model import LOG_2PI, Filter, Hyper, check_noise, run
 from anomdrift.noise import Noise, estimate_noise, month_weight
 from anomdrift.panel import Panel, blocks
 
@@ -54,9 +54,9 @@ def real_time_scores(
     last_year: int,
     reference: str = "static",
 ) -> dict[str, list[Score]]:
-    """Score every rule on the anomalies already published, year by year.
+    """Score every rule on the eligible anomalies, year by year.
 
-    On 1 January the forecaster holds the anomalies published by then with their history, sets
+    On 1 January the forecaster holds the eligible anomalies with their history, sets
     the noise covariance and asks each rule for hyperparameters. Within the year each month is
     predicted, scored and only then used to update the state. The weight of a month is computed
     after it is scored, from its distance to the historical averages, and is the same for all
@@ -67,10 +67,11 @@ def real_time_scores(
     for year in range(first_year, last_year + 1):
         known = panel.known_at(year)
         noise = estimate_noise(known)
+        check_noise(noise.cov, known.n)
         known = known.weighted(noise.weight)
         history = blocks(known)
         average = np.nanmean(known.y, axis=0)
-        columns = panel.published < year
+        columns = panel.eligible(year)
         rows = np.flatnonzero(panel.year == year)
         current = Panel(
             panel.y[np.ix_(rows, columns)],
