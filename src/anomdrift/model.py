@@ -2,7 +2,7 @@
 
 For anomaly i in cluster k and month t of calendar year a, the scaled return is
 
-    y_it = h_it * theta_ia + e_it,            e_t ~ N(0, C)
+    y_it = h_it * theta_ia + e_it,            e_t ~ N(0, C / w_t)
     theta_ia - mu = phi * (theta_i,a-1 - mu) + eta_ia,   eta_a ~ N(0, (1 - phi^2) V)
     V = v_g 11' + v_c BB' + v_a I
 
@@ -111,7 +111,7 @@ class Filter:
         h = self.loading[block.stage]
         cross = self._cross(present, h)
         s = h[:, None] * (cross[0] + cross[1 + present])
-        s += self.noise[np.ix_(present, present)] / block.months
+        s += self.noise[np.ix_(present, present)] / block.precision
         chol, _ = cho_factor(s, lower=True, overwrite_a=True, check_finite=False)
         gain = solve_triangular(chol, cross.T, lower=True, overwrite_b=True, check_finite=False)
         error = block.mean - h * (self.state.mean[0] + self.state.mean[1 + present])
@@ -150,7 +150,7 @@ def within_block_constant(data: list[Block], noise: np.ndarray) -> float:
         z = solve_triangular(chol, block.scatter.T, lower=True)
         total -= 0.5 * (
             (n - 1) * (p * LOG_2PI + 2.0 * np.log(np.diag(chol)).sum())
-            + p * np.log(n)
-            + np.sum(z * z)
+            + p * (np.log(block.precision) - np.log(block.weight).sum())
+            + np.sum(z * z * block.weight)
         )
     return float(total)

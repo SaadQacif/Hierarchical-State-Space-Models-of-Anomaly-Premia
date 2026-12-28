@@ -51,11 +51,13 @@ def draw(
     noise: np.ndarray,
     rng: np.random.Generator,
     tail: float | None = None,
+    common: bool = True,
 ) -> tuple[Panel, np.ndarray]:
     """A panel and the yearly expected returns behind it.
 
     ``tail`` is the degrees of freedom of a multivariate Student noise with covariance ``noise``,
-    whose common scale makes whole months calm or turbulent; None gives Gaussian noise.
+    whose common scale makes whole months calm or turbulent; None gives Gaussian noise. With
+    ``common`` false every anomaly has its own scale each month.
     """
     years = np.arange(design.first_year, design.last_year + 1)
     n = design.n
@@ -71,7 +73,7 @@ def draw(
     if tail is not None:
         if tail <= 2:
             raise ValueError("the noise needs a finite variance")
-        e *= np.sqrt((tail - 2.0) / rng.chisquare(tail, (months, 1)))
+        e *= np.sqrt((tail - 2.0) / rng.chisquare(tail, (months, 1 if common else n)))
     year = np.repeat(years, 12)
     panel = Panel(np.zeros((months, n)), year, design.sample_end, design.published, design.cluster)
     y = hyper.loading[panel.stage()] * np.repeat(theta, 12, axis=0) + e

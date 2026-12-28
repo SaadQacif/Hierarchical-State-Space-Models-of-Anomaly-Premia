@@ -9,7 +9,7 @@ import numpy as np
 from scipy.linalg import solve_triangular
 
 from anomdrift.model import LOG_2PI, Filter, Hyper, run
-from anomdrift.noise import noise_covariance
+from anomdrift.noise import Noise, estimate_noise, month_weight
 from anomdrift.panel import Panel, blocks
 
 
@@ -19,7 +19,8 @@ class Score:
 
     ``joint`` and ``marginal`` are log densities. With d the forecast minus the reference
     forecast, e the error of the reference and C the noise covariance, ``cross`` is d' C^-1 e and
-    ``square`` is d' C^-1 d (docs/theory.md, Section 4).
+    ``square`` is d' C^-1 d (docs/theory.md, Section 4). ``weight`` is the realised precision of
+    the month.
     """
 
     year: int
@@ -30,6 +31,7 @@ class Score:
     squared_error: float
     cross: float
     square: float
+    weight: float
 
 
 def log_scores(y: np.ndarray, mean: np.ndarray, cov: np.ndarray) -> tuple[float, float]:
@@ -42,7 +44,7 @@ def log_scores(y: np.ndarray, mean: np.ndarray, cov: np.ndarray) -> tuple[float,
     return float(joint / y.size), float(marginal)
 
 
-HyperRule = Callable[[int, Panel, np.ndarray], Hyper]
+HyperRule = Callable[[int, Panel, Noise], Hyper]
 
 
 def real_time_scores(
@@ -56,14 +58,18 @@ def real_time_scores(
 
     On 1 January the forecaster holds the anomalies published by then with their history, sets
     the noise covariance and asks each rule for hyperparameters. Within the year each month is
-    predicted, scored and only then used to update the state.
+    predicted, scored and only then used to update the state. The weight of a month is computed
+    after it is scored, from its distance to the historical averages, and is the same for all
+    rules.
     """
     out: dict[str, list[Score]] = {name: [] for name in rules}
     order = [reference, *(name for name in rules if name != reference)]
     for year in range(first_year, last_year + 1):
         known = panel.known_at(year)
-        noise = noise_covariance(known)
+        noise = estimate_noise(known)
+        known = known.weighted(noise.weight)
         history = blocks(known)
+        average = np.nanmean(known.y, axis=0)
         columns = panel.published < year
         rows = np.flatnonzero(panel.year == year)
         current = Panel(
@@ -75,23 +81,27 @@ def real_time_scores(
         )
         base: dict[int, np.ndarray] = {}
         for name in order:
-            filt = Filter(rules[name](year, known, noise), known.cluster, noise)
+            filt = Filter(rules[name](year, known, noise), known.cluster, noise.cov)
             run(filt, history)
             filt.next_year(year - int(known.year[-1]))
             for t in range(rows.size):
+                present = np.flatnonzero(~np.isnan(current.y[t]))
+                if present.size == 0:
+                    continue
+                own = noise.cov[np.ix_(present, present)]
+                gap = current.y[t, present] - average[present]
+                weight = month_weight(gap @ np.linalg.solve(own, gap), present.size)
                 month = Panel(
                     current.y[[t]],
                     current.year[[t]],
                     known.sample_end,
                     known.published,
                     known.cluster,
+                    np.array([weight]),
                 )
                 block = blocks(month)[0]
-                if block.present.size == 0:
-                    continue
                 mean, cov = filt.predict(block.present, block.stage)
-                own = noise[np.ix_(block.present, block.present)]
-                cov = cov + own
+                cov = cov + noise.typical * own
                 if name == reference:
                     base[t] = mean
                 move = mean - base[t]
@@ -101,6 +111,8 @@ def real_time_scores(
                 n = block.present.size
                 cross = float(weighted @ (block.mean - base[t])) / n
                 square = float(weighted @ move) / n
-                out[name].append(Score(year, t + 1, n, joint, marginal, error, cross, square))
+                out[name].append(
+                    Score(year, t + 1, n, joint, marginal, error, cross, square, weight)
+                )
                 filt.update(block)
     return out

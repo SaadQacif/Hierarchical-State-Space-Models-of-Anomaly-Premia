@@ -110,5 +110,5 @@ def test_steady_state_weights_are_exponential():
 
 def test_filter_reproduces_the_scalar_static_weight():
     filt = Filter(Hyper(0.0, 0.0, 0.02, mu_sd=1e-9), np.zeros(1, int), np.eye(1))
-    filt.update(Block(2000, 12, np.array([0]), np.array([0]), np.array([1.0]), None))
+    filt.update(Block(2000, np.ones(12), np.array([0]), np.array([0]), np.array([1.0]), None))
     assert filt.state.mean[1] == pytest.approx(0.02 / (0.02 + YEAR_NOISE))

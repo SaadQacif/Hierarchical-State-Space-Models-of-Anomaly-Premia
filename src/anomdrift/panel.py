@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -18,6 +18,7 @@ class Panel:
     in sample up to December of ``sample_end``, between sample and publication up to December of
     ``published``, and published from the January after that. Only the year of publication is on
     record, so this is the first month in which every paper of that year was certainly public.
+    ``weight`` is the precision of a month relative to the noise covariance, one by default.
     """
 
     y: np.ndarray
@@ -25,9 +26,14 @@ class Panel:
     sample_end: np.ndarray
     published: np.ndarray
     cluster: np.ndarray
+    weight: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         months, n = self.y.shape
+        if self.weight is None:
+            object.__setattr__(self, "weight", np.ones(months))
+        if self.weight.shape != (months,) or not np.all(self.weight > 0):
+            raise ValueError("weight needs one positive entry per row of y")
         if self.year.shape != (months,):
             raise ValueError("year needs one entry per row of y")
         if np.any(np.diff(self.year) < 0) or np.any(np.diff(self.year) > 1):
@@ -49,6 +55,9 @@ class Panel:
         year = self.year[:, None]
         return (year > self.sample_end).astype(np.int8) + (year > self.published).astype(np.int8)
 
+    def weighted(self, weight: np.ndarray) -> Panel:
+        return replace(self, weight=weight)
+
     def known_at(self, year: int) -> Panel:
         """What a forecaster holds on 1 January of ``year``.
 
@@ -62,6 +71,7 @@ class Panel:
             self.sample_end[columns],
             self.published[columns],
             self.cluster[columns],
+            self.weight[rows],
         )
 
 
@@ -70,11 +80,19 @@ class Block:
     """Consecutive months of one calendar year with the same series present."""
 
     year: int
-    months: int
+    weight: np.ndarray
     present: np.ndarray
     stage: np.ndarray
     mean: np.ndarray
     scatter: np.ndarray | None
+
+    @property
+    def months(self) -> int:
+        return self.weight.size
+
+    @property
+    def precision(self) -> float:
+        return float(self.weight.sum())
 
 
 def blocks(panel: Panel, scatter: bool = False) -> list[Block]:
@@ -82,7 +100,7 @@ def blocks(panel: Panel, scatter: bool = False) -> list[Block]:
 
     Expected returns are constant within a calendar year in the model, and the stage of an
     anomaly changes only on 1 January, so within a block the monthly returns are independent
-    draws with one mean. Their average is sufficient for that mean. ``scatter`` keeps the
+    draws with one mean. Their weighted average is sufficient for that mean. ``scatter`` keeps the
     within-block deviations, which enter the likelihood only through the noise covariance.
     """
     stage = panel.stage()
@@ -98,14 +116,16 @@ def blocks(panel: Panel, scatter: bool = False) -> list[Block]:
             continue
         present = np.flatnonzero(seen[start])
         rows = panel.y[start:t][:, present]
+        weight = panel.weight[start:t]
+        mean = weight @ rows / weight.sum() if present.size else np.empty(0)
         out.append(
             Block(
                 int(panel.year[start]),
-                t - start,
+                weight,
                 present,
                 stage[start, present],
-                rows.mean(axis=0) if present.size else np.empty(0),
-                rows - rows.mean(axis=0) if scatter and present.size else None,
+                mean,
+                rows - mean if scatter and present.size else None,
             )
         )
         start = t

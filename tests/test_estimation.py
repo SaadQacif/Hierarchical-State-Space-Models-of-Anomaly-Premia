@@ -6,7 +6,7 @@ from anomdrift.fit import fit
 from anomdrift.inference import moving_block_bootstrap, slope_interval
 from anomdrift.metadata import cluster_codes
 from anomdrift.model import Filter, Hyper, run
-from anomdrift.noise import noise_covariance, pooled_covariance
+from anomdrift.noise import estimate_noise, pooled_covariance, shrunk_covariance
 from anomdrift.panel import Panel, blocks
 from anomdrift.simulate import Design, block_noise, draw
 
@@ -35,7 +35,7 @@ def test_noise_covariance_recovers_a_block_structure():
     d = design()
     truth = block_noise(d.cluster, 0.5, 0.1)
     panel, _ = draw(d, Hyper(0.002, 0.002, 0.005, 0.1), 0.1, truth, np.random.default_rng(3))
-    got = noise_covariance(panel)
+    got = shrunk_covariance(panel)
     raw, _ = pooled_covariance(panel)
     assert np.abs(got - truth).mean() < 0.5 * np.abs(raw - truth).mean()
     assert np.linalg.eigvalsh(got)[0] > 0
@@ -49,8 +49,39 @@ def test_noise_covariance_fills_pairs_that_never_overlap():
     y = panel.y.copy()
     y[:60, 0], y[60:, 1] = np.nan, np.nan
     broken = Panel(y, panel.year, panel.sample_end, panel.published, panel.cluster)
-    got = noise_covariance(broken)
+    got = shrunk_covariance(broken)
     assert np.all(np.isfinite(got)) and np.linalg.eigvalsh(got)[0] > 0
+
+
+def test_month_weights_recover_a_common_scale():
+    """Under Student noise the estimated log weights track the true ones."""
+    d = design(60, 40, 10)
+    truth = block_noise(d.cluster, 0.5, 0.05)
+    rng = np.random.default_rng(8)
+    panel, _ = draw(d, Hyper(0.002, 0.002, 0.005, 0.1), 0.1, truth, rng)
+    scale = rng.chisquare(5, len(panel.year)) / 3.0
+    calm = panel.y
+    rough = Panel(
+        0.1 + (calm - 0.1) / np.sqrt(scale)[:, None],
+        panel.year,
+        panel.sample_end,
+        panel.published,
+        panel.cluster,
+    )
+    got = estimate_noise(rough)
+    error = np.log(got.weight) - np.log(scale)
+    assert np.corrcoef(np.log(got.weight), np.log(scale))[0, 1] > 0.95
+    assert np.std(error) < 0.3
+    level = np.exp(np.mean(error))
+    np.testing.assert_allclose(np.diag(got.cov).mean() / level, 1.0, atol=0.08)
+
+
+def test_weights_are_near_one_for_gaussian_noise():
+    d = design(60, 40, 10)
+    panel, _ = draw(d, Hyper(0.002, 0.002, 0.005), 0.1, np.eye(60), np.random.default_rng(9))
+    got = estimate_noise(panel)
+    assert np.std(np.log(got.weight)) < 0.25
+    assert got.typical * np.diag(got.cov).mean() == pytest.approx(1.0, abs=0.05)
 
 
 def test_fit_recovers_drift_and_nests_static():

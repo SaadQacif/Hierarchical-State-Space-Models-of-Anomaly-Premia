@@ -44,7 +44,7 @@ def dense_moments(hyper, panel, noise):
             decay = np.exp(-hyper.gamma * abs(panel.year[t] - panel.year[r]))
             part = np.outer(h[t], h[r]) * (hyper.mu_sd**2 + decay * v)
             if t == r:
-                part = part + noise
+                part = part + noise / panel.weight[t]
             cov[t * n : (t + 1) * n, r * n : (r + 1) * n] = part
     return cov
 
@@ -58,6 +58,16 @@ def test_likelihood_equals_the_dense_gaussian_density(gamma):
     cov = dense_moments(hyper, panel, noise)[np.ix_(seen, seen)]
     expected = multivariate_normal(np.zeros(seen.sum()), cov).logpdf(flat[seen])
     assert log_likelihood(hyper, panel, noise) == pytest.approx(expected, abs=1e-8)
+
+
+def test_weighted_months_match_the_dense_density():
+    panel, noise = small_panel(8), random_noise(4)
+    panel = panel.weighted(np.random.default_rng(9).gamma(2.0, 0.5, 60))
+    flat = panel.y.ravel()
+    seen = ~np.isnan(flat)
+    cov = dense_moments(HYPER, panel, noise)[np.ix_(seen, seen)]
+    expected = multivariate_normal(np.zeros(seen.sum()), cov).logpdf(flat[seen])
+    assert log_likelihood(HYPER, panel, noise) == pytest.approx(expected, abs=1e-8)
 
 
 def test_prediction_equals_dense_conditioning():
