@@ -1,4 +1,4 @@
-# Dynamic Shrinkage of Published Anomalies
+# Hierarchical State-Space Models of Anomaly Premia
 
 Two hundred or so stock market anomalies have been published. Their average returns fell after publication, and the usual way to estimate what is left treats each expected return as a constant to be shrunk. This repository asks whether expected returns drift, and whether a forecaster who estimates the rate of drift from past data alone predicts later returns better.
 
