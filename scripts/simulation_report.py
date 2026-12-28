@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from anomdrift.inference import moving_block_bootstrap, slope_interval
+from anomdrift.inference import bootstrap_inference, group_inference, group_test, resampling_weights
 from anomdrift.metadata import signal_doc
 from anomdrift.model import Hyper, prior_covariance
 from anomdrift.simulate import Design, block_noise
@@ -25,7 +25,8 @@ ORDER = {
 HALF_LIFE = {"drift50": 50.0, "drift20": 20.0, "drift7": 7.0}
 HALF_LIFE |= {"drift20_t5": 20.0, "drift20_own5": 20.0}
 TRUTH = {"v_cluster": 0.05, "v_own": 0.07, "haircut_sample": 0.26, "haircut_published": 0.58}
-BLOCKS, DRAWS = (6, 12, 24), 2000
+YEARS = np.arange(2015, 2026)
+TAIL, BLOCK, DRAWS = 0.025, 6, 1999
 
 
 def load() -> dict[str, list[dict]]:
@@ -59,8 +60,10 @@ def main() -> None:
     critical = np.quantile([r["lr"] for r in cells["static"]], 0.95)
     recovery, power, record = [], [], {"lr_critical_95": critical}
     design = Design.from_metadata(signal_doc())
-    eligible = [int((design.published < year).sum()) for year in range(2015, 2026)]
-    counts = np.repeat(eligible, 12)
+    eligible = (design.published[:, None] < YEARS) & (design.start[:, None] + 5 <= YEARS)
+    counts = np.repeat(eligible.sum(axis=0), 12)
+    group = np.repeat(YEARS, 12)
+    resampling = resampling_weights(group.size, "moving", BLOCK, DRAWS, rng)
     for cell, label in ORDER.items():
         rows = cells.get(cell)
         if not rows:
@@ -82,43 +85,44 @@ def main() -> None:
             + f" | {share(lr > critical)} |"
         )
         entry = {"replications": len(rows), "converged": sum(r["converged"] for r in rows)}
-        slopes, precision = [], []
-        hits = {block: [] for block in BLOCKS}
-        weighted_hits = []
+        entry["lr_critical_95_own"] = float(np.quantile(lr, 0.95))
+        slopes, precision, bounded = [], [], []
+        hits = {name: [] for name in ("year", "bootstrap", "weighted")}
         for r in rows:
             cross, square = np.array(r["drift_cross"]), np.array(r["drift_square"])
             cross, square = cross * counts, square * counts
             precision.append(np.sqrt(square.sum()))
             if square.sum() < 1e-8:  # the drift estimate is zero: both forecasts coincide
-                for block in BLOCKS:
-                    hits[block].append((False, False))
-                weighted_hits.append((False, False))
+                bounded.append(False)
+                for found in hits.values():
+                    found.append((False, False))
                 continue
             slopes.append(cross.sum() / square.sum())
-            for block in BLOCKS:
-                ci = slope_interval(cross, square, block, DRAWS, rng)
-                hits[block].append((ci.low > 0.0, ci.low > 0.5))
             w = np.array(r["drift_weight"])
-            ci = slope_interval(cross * w, square * w, 12, DRAWS, rng)
-            weighted_hits.append((ci.low > 0.0, ci.low > 0.5))
-        support = {block: np.array(h) for block, h in hits.items()}
-        for block in BLOCKS:
-            entry[f"h1_block_{block}"] = float(support[block][:, 0].mean())
-            entry[f"h2_block_{block}"] = float(support[block][:, 1].mean())
-        entry["h1_weighted"], entry["h2_weighted"] = np.mean(weighted_hits, axis=0).tolist()
+            results = {
+                "year": group_inference(cross, square, group),
+                "bootstrap": bootstrap_inference(cross, square, resampling),
+                "weighted": group_inference(cross * w, square * w, group),
+            }
+            bounded.append(results["year"].confidence.bounded)
+            for name, found in results.items():
+                hits[name].append((found.above_zero < TAIL, found.above_half < TAIL))
+        support = {name: np.array(found) for name, found in hits.items()}
+        for name, found in support.items():
+            entry[f"h1_{name}"], entry[f"h2_{name}"] = found.mean(axis=0).tolist()
+        entry["bounded_set"] = float(np.mean(bounded))
         joint = np.array([difference(r, "joint").mean() for r in rows])
         marginal = np.array([difference(r, "marginal").mean() for r in rows])
-        equal = np.array(
-            [moving_block_bootstrap(difference(r, "joint"), 12, DRAWS, rng).low > 0 for r in rows]
-        )
+        equal = np.array([group_test(difference(r, "joint"), group) < TAIL for r in rows])
         entry["joint"] = [float(joint.mean()), standard_error(joint)]
         entry["marginal"] = [float(marginal.mean()), standard_error(marginal)]
         entry["joint_supported"] = float(equal.mean())
         entry["median_slope"] = float(np.median(slopes))
         entry["median_root_B"] = float(np.median(precision))
+        first, second = support["year"].T
         line = (
             f"| {label} | {np.median(precision):.2f} | {np.median(slopes):.2f} "
-            f"| {share(support[12][:, 0])} | {share(support[12][:, 1])} "
+            f"| {np.mean(bounded):.2f} | {share(first)} | {share(second)} "
             f"| {1e3 * joint.mean():.3f} ({1e3 * standard_error(joint):.3f}) | {share(equal)} |"
         )
         oracle = np.array(
@@ -149,9 +153,10 @@ def main() -> None:
         "",
         "### Forecast comparison, 2015 to 2025, drifting minus static",
         "",
-        "| Half-life | Median root B | Median slope | Slope above 0 | Slope above 1/2 "
-        "| Joint score gain x1000 (s.e.) | Joint gain above 0 | Same, true parameters |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Half-life | Median root B | Median slope | Bounded set | Slope above 0 "
+        "| Slope above 1/2 | Joint score gain x1000 (s.e.) | Joint gain above 0 "
+        "| Same, true parameters |",
+        "|---|---|---|---|---|---|---|---|---|",
         *power,
         "",
         "### Exact expected gain, balanced panel, 40 years of history, known hyperparameters",

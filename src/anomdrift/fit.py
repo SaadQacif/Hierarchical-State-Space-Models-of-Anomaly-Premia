@@ -20,6 +20,9 @@ VARIANCE_MAX, GAMMA_MAX = 0.25, 3.0
 # The criterion is of order 1e4, so a difference step near machine precision would drown the
 # gradient in rounding error. Coordinates are scaled to order one. TOLERANCE is in log density.
 STEP, TOLERANCE = 1e-4, 1e-3
+# A search that starts at an optimum already found has nowhere to go, and its line search fails.
+# Such a stop counts as converged if no feasible derivative exceeds SETTLED.
+SETTLED = 0.05
 
 
 @dataclass(frozen=True)
@@ -48,7 +51,8 @@ class NestedFit:
 
     @property
     def likelihood_ratio(self) -> float:
-        return 2.0 * (self.drifting.log_likelihood - self.static.log_likelihood)
+        # The models are nested; only rounding could make the difference negative.
+        return max(0.0, 2.0 * (self.drifting.log_likelihood - self.static.log_likelihood))
 
 
 class _Problem:
@@ -92,13 +96,15 @@ class _Problem:
         blocked = ((best.x <= low) & (gradient > 0)) | ((best.x >= high) & (gradient < 0))
         names = self.names + (("gamma",) if drift else ())
         on_bound = (best.x <= low) | (best.x >= high)
+        slope = float(np.max(np.abs(np.where(blocked, 0.0, gradient))))
+        converged = bool(best.success) or (best.nit == 0 and slope < SETTLED)
         x, gamma = (best.x[:-1], best.x[-1] * GAMMA_UNIT) if drift else (best.x, 0.0)
         return Fit(
             self.hyper(x, gamma),
             float(-best.fun),
-            bool(best.success),
+            converged,
             self.evaluations,
-            float(np.max(np.abs(np.where(blocked, 0.0, gradient)))),
+            slope,
             float(max(s.fun for s, _ in solutions) - best.fun),
             tuple(name for name, flag in zip(names, on_bound, strict=True) if flag),
         )

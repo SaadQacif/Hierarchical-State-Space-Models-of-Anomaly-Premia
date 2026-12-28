@@ -111,7 +111,8 @@ def test_drifting_optimum_is_never_below_the_static_one(seed):
     noise = block_noise(d.cluster, 0.4, 0.05)
     panel, _ = draw(d, hyper, 0.15, noise, np.random.default_rng(20 + seed))
     nested = fit_nested(panel, noise)
-    assert nested.likelihood_ratio >= -1e-9
+    assert nested.drifting.log_likelihood >= nested.static.log_likelihood - 1e-9
+    assert nested.drifting.converged and nested.static.converged
     assert nested.static.log_likelihood >= fit_static(panel, noise).log_likelihood - 1e-9
     again = run(Filter(nested.drifting.hyper, panel.cluster, noise), blocks(panel))
     assert again == pytest.approx(nested.drifting.log_likelihood, abs=1e-9)

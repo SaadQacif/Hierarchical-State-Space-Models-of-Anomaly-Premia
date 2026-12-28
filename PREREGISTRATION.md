@@ -50,7 +50,7 @@ A value of zero means that the revisions made by the drifting model carry no inf
 
 **H3.** For the average scaled return of a calendar year, forecast on its first of January, the drifting model has lower mean squared error than each of the six simpler rules. The eleven yearly differences do not overlap. Six one-sided $`t`$ tests with ten degrees of freedom, with Holm's correction.
 
-**H4.** Expected returns drift within the model: the likelihood ratio statistic of $`\gamma = 0`$ on all data known in January 2015 exceeds the 97.5th percentile of its simulated null distribution. The parameter is on the boundary under the null and the criterion uses an estimated noise covariance, so no $`\chi^2`$ table applies. The null distribution comes from 999 panels drawn from the fitted static model with the same dates and missing months, each put through the whole estimation, noise included. Their noise is made of whole months of standardised residuals drawn from the data, because in the simulations the critical value from Gaussian noise is too low when single anomalies have heavy tails. This test needs no holdout data.
+**H4.** Expected returns drift within the model: the likelihood ratio statistic of $`\gamma = 0`$ on all data known in January 2015 exceeds the 97.5th percentile of its simulated null distribution. The parameter is on the boundary under the null and the criterion uses an estimated noise covariance, so no $`\chi^2`$ table applies. The null distribution comes from 999 panels drawn from the fitted static model with the same dates and missing months, each put through the whole estimation, noise included. Their noise is made of whole months of standardised residuals drawn from the data, because in the simulations the critical value from Gaussian noise is too low when months are turbulent or single anomalies have heavy tails. This test needs no holdout data.
 
 **Error control.** The confirmatory claims are H1, H2, the six comparisons of H3, and H4. H4 is tested alone at the one-sided level of 0.025. H1, H2 and H3 form a fixed sequence at 0.025: H2 is tested only if H1 is supported, and H3 only if H2 is, with Holm's correction inside H3. A fixed sequence makes an error only if it rejects the first true null in its order, so the sequence as a whole errs with probability at most 0.025, and by Bonferroni's inequality the chance of any false confirmatory claim is at most 5 percent if each test has its stated size (Bretz, Maurer, Brannath and Posch, 2009). H3 stands last on purpose. If using the drift does not lower the error relative to the static model, a win over simpler rules is due to shrinkage and not to drift. Tests that the sequence does not reach are reported as descriptive. Everything in Section 8 is descriptive.
 
@@ -73,13 +73,13 @@ Power was measured on synthetic panels with the start dates, sample ends, public
 | Half-life of deviations | Noise | Panels | H1 supported | H2 supported |
 |---|---|---|---|---|
 | no drift | three kinds | 160 | 0.02 | 0.01 |
-| 50 years | Gaussian | 40 | 0.45 | 0.15 |
-| 20 years | Gaussian | 40 | 0.75 | 0.30 |
-| 7 years | Gaussian | 40 | 0.82 | 0.40 |
-| 20 years | turbulent months | 40 | 0.82 | 0.30 |
-| 20 years | heavy tails by anomaly | 40 | 0.65 | 0.25 |
+| 50 years | Gaussian | 40 | 0.33 | 0.12 |
+| 20 years | Gaussian | 40 | 0.62 | 0.17 |
+| 7 years | Gaussian | 40 | 0.75 | 0.33 |
+| 20 years | turbulent months | 40 | 0.68 | 0.20 |
+| 20 years | heavy tails by anomaly | 40 | 0.50 | 0.17 |
 
-The holdout can detect drift with a half-life of about twenty years or less in roughly two to four cases out of five, and it will often fail to show that using the drift lowers the error, even when it does. The reason is the haircut. An anomaly that keeps 42 percent of its expected return keeps 18 percent of the variance that a forecaster could track. This is known before the data are seen and is the reason for the order of H1 and H2 and for the third reading in Section 5. With 40 panels per row the standard error of an entry is up to 0.08.
+The holdout can detect drift with a half-life of about twenty years or less in one half to three quarters of cases, and it will usually fail to show that using the drift lowers the error, even when it does. The reason is the haircut. An anomaly that keeps 42 percent of its expected return keeps 18 percent of the variance that a forecaster could track. This is known before the data are seen and is the reason for the order of H1 and H2 and for the third reading in Section 5. With 40 panels per row the standard error of an entry is up to 0.08. The table will be recomputed with more panels, yearly refits and wrong models before this document is frozen.
 
 ## 8. Secondary analyses
 
