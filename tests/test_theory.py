@@ -7,11 +7,13 @@ from anomdrift.panel import Block, Panel
 from anomdrift.simulate import block_noise
 from anomdrift.theory import (
     YEAR_NOISE,
+    common_variance_bound,
     drift_information,
     drift_information_limit,
     expected_gain,
     modes,
     ratio_from_decay,
+    selection_bias,
     steady_gain,
 )
 
@@ -112,3 +114,96 @@ def test_filter_reproduces_the_scalar_static_weight():
     filt = Filter(Hyper(0.0, 0.0, 0.02, mu_sd=1e-9), np.zeros(1, int), np.eye(1))
     filt.update(Block(2000, np.ones(12), np.array([0]), np.array([0]), np.array([1.0]), None))
     assert filt.state.mean[1] == pytest.approx(0.02 / (0.02 + YEAR_NOISE))
+
+
+@pytest.mark.parametrize("years", [2, 3, 11, 40])
+@pytest.mark.parametrize("s", [1e-4, 0.02, 0.5])
+def test_drift_information_matches_its_matrix_definition(years, s):
+    """Known parameters, then unknown variance by the Schur complement, then unknown mean."""
+    a = np.arange(years)
+    ones, d = np.ones((years, years)), np.abs(np.subtract.outer(a, a)).astype(float)
+    inverse = np.linalg.inv(s * ones + YEAR_NOISE * np.eye(years))
+    x, y = inverse @ (-s * d), inverse @ ones
+    gg, gl, ll = (0.5 * np.trace(p @ q) for p, q in ((x, x), (x, y), (y, y)))
+    assert drift_information(s, years) == pytest.approx(gg)
+    assert drift_information(s, years, free_variance=True) == pytest.approx(
+        gg - gl**2 / ll, rel=1e-6, abs=1e-12
+    )
+    centre = np.eye(years) - ones / years
+    x = centre @ (-s * d) / YEAR_NOISE
+    assert drift_information(s, years, free_mean=True) == pytest.approx(
+        0.5 * np.trace(x @ centre @ x @ centre)
+    )
+
+
+def test_unknown_level_and_variance_cost_only_lower_order_information():
+    s = np.array([0.002, 0.01, 0.05])
+    for years in (50, 500):
+        full = drift_information(s, years)
+        assert drift_information(s, years, free_mean=True) <= full
+        gap = 1 - drift_information(s, years, free_mean=True) / full
+        assert gap < 6 / (years * s.max() / YEAR_NOISE)
+
+
+def test_the_common_variance_cannot_be_learned_without_drift():
+    """More anomalies and years do not lift the information about v_common above its bound."""
+    from anomdrift.reference import dense_covariance
+
+    def information(n, years):
+        far = np.full(n, 2300)
+        p = Panel(
+            np.zeros((12 * years, n)),
+            np.repeat(np.arange(2000, 2000 + years), 12),
+            far,
+            far,
+            np.arange(n),
+        )
+        base, step = Hyper(0.0025, 0.0, 0.005), 1e-5
+        omega = dense_covariance(base, p, np.eye(n))
+        up = dense_covariance(Hyper(0.0025 + step, 0.0, 0.005), p, np.eye(n))
+        x = np.linalg.solve(omega, (up - omega) / step)
+        return 0.5 * np.sum(x * x.T)
+
+    bound = common_variance_bound(0.0025) ** -2
+    values = [information(n, a) for n, a in ((2, 1), (10, 3), (30, 3), (10, 8))]
+    assert all(v <= bound * (1 + 1e-6) for v in values)
+    assert values[-1] > 0.97 * bound
+
+
+def test_the_slope_is_biased_when_revisions_answer_past_errors():
+    """Two months, no information in the revisions, and a mean slope of 0.303."""
+    e = np.random.default_rng(3).normal(size=(400_000, 2))
+    d = np.column_stack([np.ones(len(e)), np.exp(-e[:, 0])])
+    assert abs(np.mean(np.sum(d * e, axis=1))) < 4 * np.std(np.sum(d * e, axis=1)) / 632
+    slope = np.sum(d * e, axis=1) / np.sum(d * d, axis=1)
+    x, w = np.polynomial.hermite_e.hermegauss(80)
+    exact = 0.5 * np.sum(w * x * np.tanh(x)) / np.sqrt(2 * np.pi)
+    assert exact == pytest.approx(0.30285, abs=1e-4)
+    assert slope.mean() == pytest.approx(exact, abs=4 * slope.std() / 632)
+
+
+def test_selection_does_not_act_as_a_common_haircut():
+    """The share of a published sample mean that is selection falls with the true mean."""
+    share = [selection_bias(m, 240) / (m + selection_bias(m, 240)) for m in (0.1, 0.15, 0.3)]
+    assert share == pytest.approx([0.410, 0.200, 0.002], abs=0.001)
+    x = 0.15 + np.random.default_rng(4).normal(size=10**6) / np.sqrt(240)
+    passed = x[x * np.sqrt(240) > 1.96]
+    assert passed.mean() - 0.15 == pytest.approx(selection_bias(0.15, 240), abs=2e-4)
+
+
+def test_yearly_averages_are_independent_of_the_deviations():
+    """With true weights and no gaps the noise estimate shares nothing with yearly averages."""
+    w = np.random.default_rng(5).gamma(2.0, 0.5, 12)
+    average = w / w.sum()
+    deviation = np.eye(12) - average
+    np.testing.assert_allclose(deviation @ np.diag(1 / w) @ average, 0.0, atol=1e-14)
+
+
+def test_the_constant_of_the_fourth_power_law_depends_on_the_accumulated_signal():
+    """With A * r held at c the constant is (1 + 1/(4(1+c)) + 5/(2(1+c)^2)) / 45."""
+    years = 20_000
+    for c in (0.0, 1.0, 10.0):
+        r = max(c, 1e-6) / years
+        value = drift_information(r * YEAR_NOISE, years) / (years**4 * r**2)
+        limit = (1 + 0.25 / (1 + c) + 2.5 / (1 + c) ** 2) / 45
+        assert value == pytest.approx(limit, rel=1e-3)

@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from scipy.stats import t as student_t
 from scipy.stats import ttest_1samp
 
 from anomdrift.inference import (
@@ -160,3 +161,22 @@ def test_group_test_size_under_persistent_volatility():
 def test_rejects_inputs_that_cannot_come_from_forecasts(cross, square):
     with pytest.raises(ValueError):
         group_inference(cross, square, np.arange(cross.size))
+
+
+def test_the_set_is_bounded_exactly_when_the_revisions_are_significant():
+    """Proposition 9: the leading coefficient decides between an interval and an unbounded set."""
+    rng = np.random.default_rng(8)
+    group = np.repeat(np.arange(11), 12)
+    seen = set()
+    for _ in range(300):
+        square = rng.gamma(0.05, 1.0, 132) * (rng.random(132) < 0.1)
+        cross = np.where(square > 0, square + np.sqrt(square) * rng.normal(size=132), 0.0)
+        if not square.any():
+            continue
+        b = square.reshape(11, 12).mean(axis=1)
+        t = b.mean() / (b.std(ddof=1) / np.sqrt(11))
+        found = group_inference(cross, square, group).confidence
+        assert found.bounded == (t > student_t.ppf(0.975, 10))
+        assert found.estimate in found
+        seen.add(found.bounded)
+    assert seen == {True, False}

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 from scipy.linalg import eigh
+from scipy.stats import norm
 
 YEAR_NOISE = 1.0 / 12.0
 
@@ -22,20 +23,47 @@ def _distance(years: int) -> np.ndarray:
     return np.abs(a[:, None] - a[None, :]).astype(float)
 
 
-def drift_information(signal: np.ndarray, years: int) -> float:
-    """Fisher information about gamma at gamma = 0, summed over modes with known variances."""
-    d = _distance(years)
-    total = 0.0
-    for s in np.atleast_1d(signal):
-        omega = s + YEAR_NOISE * np.eye(years)
-        m = np.linalg.solve(omega, -s * d)
-        total += 0.5 * np.sum(m * m.T)
-    return total
+def drift_information(
+    signal: np.ndarray, years: int, free_variance: bool = False, free_mean: bool = False
+) -> float:
+    """Fisher information about gamma at gamma = 0, summed over modes (Proposition 5).
+
+    By default the mean and the signal variances are known. ``free_variance`` treats each signal
+    variance as unknown and returns the efficient information. ``free_mean`` gives each mode an
+    unknown mean, after which the signal variance no longer matters.
+    """
+    ratio = np.atleast_1d(np.asarray(signal, dtype=float)) / YEAR_NOISE
+    a2 = float(years) ** 2
+    level = 1.0 / (1.0 + years * ratio)
+    core = (2.0 * a2 + 7.0) / 45.0 * np.ones_like(ratio)
+    if not free_mean:
+        core += (a2 - 4.0) / 90.0 * level
+        if not free_variance:
+            core += (a2 - 1.0) / 9.0 * level**2
+    return float(0.5 * (a2 - 1.0) * np.sum(ratio**2 * core))
 
 
 def drift_information_limit(signal: np.ndarray, years: int) -> float:
-    """Large-A value of the same information: (A^4 / 45) * sum (signal / noise)^2."""
+    """Leading term (A^4 / 45) * sum (signal / noise)^2, valid when A * signal / noise is large."""
     return years**4 / 45.0 * float(np.sum((np.atleast_1d(signal) / YEAR_NOISE) ** 2))
+
+
+def common_variance_bound(v_common: float, mu_sd: float = 1.0) -> float:
+    """Smallest standard deviation of an unbiased estimate of v_common when gamma = 0.
+
+    It holds for any number of anomalies and years (Proposition 10).
+    """
+    return float(np.sqrt(2.0) * (mu_sd**2 + v_common))
+
+
+def selection_bias(theta: float, months: int, hurdle: float = 1.96) -> float:
+    """Excess of the sample mean over theta, given that its t statistic passed ``hurdle``.
+
+    Returns have unit variance, so the sample mean is N(theta, 1 / months).
+    """
+    sd = 1.0 / np.sqrt(months)
+    cut = hurdle - theta / sd
+    return float(sd * np.exp(norm.logpdf(cut) - norm.logsf(cut)))
 
 
 def expected_gain(signal: np.ndarray, gamma: float, years: int, loading: float = 1.0) -> float:

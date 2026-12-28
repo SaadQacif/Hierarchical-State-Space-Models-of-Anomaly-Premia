@@ -1,6 +1,6 @@
 # Theory
 
-This document states the model, derives the results the study leans on, and names what is not proved. Each numbered result is checked by a test, named at the end of its section.
+This document states the model, derives the results the study leans on, and names what is not proved. A statement is either proved here, cited, or marked as a conjecture or as an assumption. Each section ends with the tests that check it.
 
 ## 1. Model
 
@@ -18,9 +18,7 @@ y_{it} = h_{it}\,\theta_{i,a(t)} + \varepsilon_{it}, \qquad \varepsilon_t \sim N
 V = v_g\mathbf 1\mathbf 1^\top + v_c BB^\top + v_o I, \qquad \phi = e^{-\gamma},
 ```
 
-where $`B`$ is the matrix of category memberships and $`\mu \sim N(0, 1)`$, a prior so wide in Sharpe units that it acts as flat. The loading $`h_{it}`$ equals one while the anomaly is in its original sample, $`1-s`$ between the end of the sample and publication, and $`1-p`$ after publication. The interval between sample end and publication identifies the part of the decline that comes from selecting impressive samples, because no reader could yet have traded on the paper. The further decline from $`1-s`$ to $`1-p`$ is what publication adds. This is the logic of McLean and Pontiff (2016), written as a loading on the state, so that the model stays linear and Gaussian once $`s`$ and $`p`$ are given.
-
-The weight $`w_t`$ lets a whole month be calm or turbulent. Section 1.1 explains why it is needed and how it is estimated.
+where $`B`$ is the matrix of category memberships and $`\mu \sim N(0, 1)`$, a prior that is wide next to monthly Sharpe ratios of a few tenths but is still a proper distribution. The loading $`h_{it}`$ equals one while the anomaly is in its original sample, $`1-s`$ between the end of the sample and publication, and $`1-p`$ after publication. The weight $`w_t`$ lets a whole month be calm or turbulent.
 
 The process is stationary with covariance $`V`$ at every date. An anomaly whose data begin in 1963 and one whose data begin in 1990 therefore face the same prior, and $`V`$ keeps its meaning over any length of history. A random walk would let the prior dispersion of expected returns grow without bound.
 
@@ -34,96 +32,249 @@ The drift takes one step each January. Within a year the monthly returns are the
 
 *Proof.* Expand $`y_t - h\circ\theta = d_t + (\bar y - h\circ\theta)`$ in the quadratic form. The cross terms vanish because $`\sum_t w_t d_t = 0`$, which leaves $`W(\bar y - h\circ\theta)^\top C^{-1}(\bar y - h\circ\theta)`$ and the weighted sum over deviations. Collecting the powers of $`2\pi`$, $`|C|`$, $`w_t`$ and $`W`$ gives the constants. $`\square`$
 
-The factor beside the density of $`\bar y`$ does not involve $`\theta`$, $`\phi`$, $`V`$, $`s`$, $`p`$ or $`\mu`$. Given $`C`$ and the weights, hyperparameters can be estimated from yearly averages without loss, which cuts the number of filtering steps by twelve.
+The factor beside the density of $`\bar y`$ does not involve $`\theta`$, $`\phi`$, $`V`$, $`s`$, $`p`$ or $`\mu`$. For given $`C`$ and weights, hyperparameters can be estimated from yearly averages without loss, which cuts the number of filtering steps by twelve.
 
 ### 1.1 Noise
 
-With fixed weights, $`\sum_t w_t d_t d_t^\top/(n-1)`$ is unbiased for $`C`$ whatever path the expected returns take from year to year, because $`\theta`$ cancels from $`d_t`$. Noise can therefore be estimated without touching the question under study, and all methods share one estimate.
+**Proposition 2 (pairwise covariance).** Fix the weights and a pattern of missing months that does not depend on the noise. For a pair $`(i,j)`$ and a year in which both are observed in the months $`T`$, with $`|T| \ge 2`$, let $`\bar y_i`$ and $`\bar y_j`$ be the $`w`$-weighted averages over $`T`$. Then
 
-The weights are there because Gaussian noise of constant size is a dangerous assumption for this question. If all anomalies are turbulent in the same month, the average of that year moves far from the other years, and a model that knows only constant noise can explain the movement only by drift. Student noise can be written as Gaussian noise whose precision $`w_t`$ is random. Given $`C`$ and a prior with $`\nu`$ degrees of freedom, the posterior mean of $`w_t`$ is $`(\nu + m)/(\nu + e_t^\top C^{-1}e_t)`$. With $`m`$ near two hundred the cross-section measures the size of the month almost directly and the choice $`\nu = 5`$ hardly matters. The estimator alternates between $`C`$ given the weights and the weights given $`C`$, with deviations from the year's average in place of $`e_t`$. Only $`C/w_t`$ is identified, so the weights are scaled to average one. For the next month, whose size is unknown, the predictive covariance uses the past average of $`1/w_t`$.
+```math
+\mathrm E\sum_{t\in T} w_t\,(y_{it}-\bar y_i)(y_{jt}-\bar y_j) = (|T|-1)\,C_{ij}
+```
 
-Tests: `test_likelihood_equals_the_dense_gaussian_density`, `test_prediction_equals_dense_conditioning`, `test_month_by_month_updates_match_the_compressed_year`, `test_weighted_months_match_the_dense_density`, `test_pooled_covariance_ignores_yearly_expected_returns`, `test_month_weights_recover_a_common_scale`.
+whatever the expected returns of that year are.
+
+*Proof.* Expected returns are constant over $`T`$ and cancel. The sum equals $`\sum_t w_t\varepsilon_{it}\varepsilon_{jt} - W_T\bar\varepsilon_i\bar\varepsilon_j`$. The first part has mean $`|T|\,C_{ij}`$ because $`\mathrm E\,\varepsilon_{it}\varepsilon_{jt} = C_{ij}/w_t`$, and the second has mean $`C_{ij}`$ because $`\bar\varepsilon_i\bar\varepsilon_j`$ has mean $`\sum_t w_t^2 (C_{ij}/w_t)/W_T^2 = C_{ij}/W_T`$. $`\square`$
+
+Summing over years and dividing by the summed degrees of freedom gives an unbiased estimate of each entry. The entries use different months, so the matrix need not be positive definite. It is shrunk towards one correlation within and one across categories with the intensity of Schäfer and Strimmer (2005), and its eigenvalues are floored at 0.02 on the correlation scale. The estimate says nothing about expected returns and is shared by all methods. Maximum likelihood with yearly means as parameters would not do here. With complete data its covariance is $`11/12`$ of the unbiased one, the incidental-parameter bias of Neyman and Scott (1948), and `results/covariance.md` compares it with the alternatives.
+
+The weights are there because Gaussian noise of constant size is a dangerous assumption for this question. If all anomalies are turbulent in the same month, the average of that year moves far from the other years, and a model that knows only constant noise can explain the movement only by drift. Student noise with $`\nu`$ degrees of freedom is Gaussian noise whose precision $`w_t`$ has a gamma distribution with mean one and shape $`\nu/2`$. Given $`C`$, $`\nu`$ and the noise $`e_t`$ of the $`m`$ series present, the posterior mean of $`w_t`$ is $`(\nu + m)/(\nu + e_t^\top C^{-1}e_t)`$. With $`m`$ near two hundred the cross-section measures the size of the month almost directly. The estimator alternates between $`C`$, $`\nu`$ and the weights, with deviations from yearly averages in place of $`e_t`$ and with weights divided by their average in each round (Liu, Rubin and Wu, 1998). For the next month, whose size is unknown, the predictive covariance is $`C`$ scaled to the average variance of the past, estimated without weights.
+
+### 1.2 What kind of likelihood this is
+
+For given $`C`$ and weights the filter computes the exact Gaussian density of the returns, with $`\mu`$ and all expected returns integrated out. In use, $`C`$, $`\nu`$ and the weights are functions of the same returns. What is maximised is then a plug-in criterion $`\ell(\psi; \hat C(y), \hat w(y))`$ in the hyperparameters $`\psi`$, and not a likelihood. The score need not have mean zero, second derivatives need not measure sampling variance, and a likelihood ratio need not have the law that theory gives for a likelihood. Two facts limit the damage.
+
+**Proposition 3 (separation).** (i) If the true weights are used and all series share the same months in each year, the within-year deviations, and hence any estimate of $`C`$ built from them, are independent of the yearly averages under Gaussian noise. (ii) If the noise of a year is distributed symmetrically given its weights and the estimated weights $`\hat w`$ are unchanged when all deviations of the year change sign, the average $`\sum_t\hat w_t y_t/\sum_t\hat w_t`$ is centred on $`h\circ\theta`$ in every year in which its mean exists.
+
+*Proof.* (i) $`\operatorname{cov}(\bar y, y_t) = \frac{w_t}{W}\cdot\frac{C}{w_t} = \frac CW = \operatorname{var}(\bar y)`$, so $`\operatorname{cov}(\bar y, d_t) = 0`$, and jointly Gaussian variables without correlation are independent. (ii) Let $`e_t = y_t - h\circ\theta`$. Changing the sign of all $`e_t`$ of the year leaves their joint law unchanged and changes the sign of the deviations, so $`\hat w`$ is unchanged and the error $`\sum\hat w_t e_t/\sum\hat w_t`$ changes sign. Its law is symmetric around zero. $`\square`$
+
+Under (i) the criterion treats $`\hat C`$ as if it were the truth but does not reuse the information in the averages. With different months for different series the independence holds only pair by pair, and with estimated weights only the centring of (ii) remains. The null distribution of the likelihood ratio is therefore simulated with the whole procedure, noise estimation included, and not read from a table.
+
+Tests: `test_likelihood_equals_the_dense_gaussian_density`, `test_weighted_months_match_the_dense_density`, `test_three_implementations_agree`, `test_pooled_covariance_is_unbiased_with_missing_months_and_weights`, `test_covariance_survives_a_mask_that_changes_every_month`, `test_noise_level_and_tail_in_a_small_cross_section`, `test_yearly_averages_are_independent_of_the_deviations`.
 
 ## 2. What the model nests
 
-**Proposition 2.** (i) With $`\gamma = 0`$ and $`s = p = 0`$ the posterior mean of the expected returns in a balanced panel of $`T`$ months is $`\Omega(\Omega + C/T)^{-1}\bar y`$ with $`\Omega = V + \mathbf 1\mathbf 1^\top`$, the static hierarchical shrinkage estimator of the kind used by Jensen, Kelly and Pedersen (2023). (ii) With $`\gamma = 0`$ and $`s, p`$ free it is that estimator with a publication haircut. (iii) As $`\gamma \to \infty`$ the past carries no information about the deviations from $`\mu`$, and on 1 January every anomaly in the same stage receives the same forecast.
+**Proposition 4.** (i) With $`\gamma = 0`$ and $`s = p = 0`$ the posterior mean of the expected returns in a balanced panel of $`T`$ months with weights of one is $`\Omega(\Omega + C/T)^{-1}\bar y`$ with $`\Omega = V + \mathbf 1\mathbf 1^\top`$, the static hierarchical shrinkage estimator of the kind used by Jensen, Kelly and Pedersen (2023). (ii) With $`\gamma = 0`$ and $`s, p`$ free it is that estimator with a publication haircut. (iii) As $`\gamma \to \infty`$ the past carries no information about the deviations from $`\mu`$, and on 1 January every anomaly in the same stage receives the same forecast.
 
-*Proof.* For (i), $`\gamma = 0`$ makes $`\theta`$ constant with prior covariance $`\Omega`$ and mean zero, and $`\bar y`$ is sufficient by Proposition 1 applied to all $`T`$ months, here with weights of one. The formula is the Gaussian conditional mean. (ii) is the same statement with loadings. For (iii), $`\phi^2 V \to 0`$ removes the carried-over covariance between years. $`\square`$
+*Proof.* For (i), $`\gamma = 0`$ makes $`\theta`$ constant with prior covariance $`\Omega`$ and mean zero, and $`\bar y`$ is sufficient by Proposition 1 applied to all $`T`$ months. The formula is the Gaussian conditional mean. (ii) is the same statement with loadings. For (iii), $`\phi^2 V \to 0`$ removes the carried-over covariance between years. $`\square`$
 
-**Exponential weights.** Take one series with a random-walk mean, $`q`$ the ratio of the monthly drift variance to the noise variance. The steady-state Kalman gain is $`K = \tfrac12(\sqrt{q^2+4q} - q)`$ and the filter weights the past by $`(1-K)^{j}`$ at lag $`j`$. Weighting by $`e^{-\delta j}`$ is therefore the choice $`q = K^2/(1-K)`$ with $`K = 1 - e^{-\delta}`$. Marrow and Nagel (2024) report $`\delta`$ near $`0.008`$ per month for portfolios formed on past returns, which maps to $`q \approx 6.4\times10^{-5}`$. They choose $`\delta`$ by past squared forecast error and note that a marginal likelihood is unavailable to them because drift is not part of their model. Here it is part of the model, so its rate has a likelihood. The mapping is exact for one series in steady state only. With shrinkage across anomalies the two procedures differ.
+The maximised criterion of the drifting model cannot be below that of the static model, because the static model is the point $`\gamma = 0`$ of its parameter space. The code enforces this and also repeats the static search from the drifting optimum, since a static optimum that was missed would inflate the difference.
 
-Tests: `test_static_limit_is_the_closed_form_shrinkage_posterior`, `test_small_drift_converges_to_the_static_model`, `test_steady_state_weights_are_exponential`.
+**Exponential weights.** Take one series with a random-walk mean, $`q`$ the ratio of the monthly drift variance to the noise variance. The steady-state Kalman gain is $`K = \tfrac12(\sqrt{q^2+4q} - q)`$ and the filter weights the past by $`(1-K)^{j}`$ at lag $`j`$. Weighting by $`e^{-\delta j}`$ is therefore the choice $`q = K^2/(1-K)`$ with $`K = 1 - e^{-\delta}`$. Marrow and Nagel (2024) report $`\delta`$ near $`0.008`$ per month for portfolios formed on past returns, which maps to $`q \approx 6.4\times10^{-5}`$. They choose $`\delta`$ by past squared forecast error and note that a marginal likelihood is unavailable to them because drift is not part of their model. The mapping is exact for one series in steady state only. With shrinkage across anomalies the two procedures differ.
+
+Tests: `test_static_limit_is_the_closed_form_shrinkage_posterior`, `test_small_drift_converges_to_the_static_model`, `test_drifting_optimum_is_never_below_the_static_one`, `test_steady_state_weights_are_exponential`.
 
 ## 3. How much drift can be seen, and what it is worth
 
-Consider a balanced panel over $`A`$ years with $`h = 1`$ and $`\mu`$ known, and set $`\sigma^2 = 1/12`$. Drift covariance and prior covariance are proportional, so one change of basis handles both. Let $`W`$ solve the generalised eigenproblem $`VW = CW\Lambda`$ with $`W^\top C W = I`$. The transformed yearly averages $`x_{ja} = (W^\top\bar y_a)_j`$ are independent across $`j`$, with
+Consider a balanced panel over $`A \ge 2`$ years with $`h = 1`$, weights of one and $`C`$ known, and set $`\sigma^2 = 1/12`$. Drift covariance and prior covariance are proportional, so one change of basis handles both. Let $`U`$ solve the generalised eigenproblem $`VU = CU\Lambda`$ with $`U^\top C U = I`$. The transformed yearly averages $`x_{ja} = (U^\top\bar y_a)_j`$ are independent across $`j`$ given $`\mu`$, with
 
 ```math
-x_{ja} = z_{ja} + e_{ja}, \qquad \operatorname{cov}(z_{ja}, z_{jb}) = \lambda_j e^{-\gamma|a-b|}, \qquad e_{ja}\sim N(0,\sigma^2).
+x_{ja} = m_j + z_{ja} + e_{ja}, \qquad \operatorname{cov}(z_{ja}, z_{jb}) = \lambda_j e^{-\gamma|a-b|}, \qquad e_{ja}\sim N(0,\sigma^2),
 ```
 
-A panel of correlated anomalies is thus a collection of scalar series that differ only in their signal variance $`\lambda_j`$.
+where $`m = \mu\,U^\top\mathbf 1`$. A panel of correlated anomalies is thus a collection of scalar series that differ in their signal variance $`\lambda_j`$ and their mean.
 
-**Proposition 3 (information about drift).** The Fisher information about $`\gamma`$ at $`\gamma = 0`$, with the other parameters known, is
+**Proposition 5 (information about drift).** Let $`r_j = \lambda_j/\sigma^2`$. The Fisher information about $`\gamma`$ at $`\gamma = 0`$, from the right, is for known $`m_j`$ and $`\lambda_j`$
 
 ```math
-I_A = \frac12\sum_j \operatorname{tr}\big[(\Omega_j^{-1}\lambda_j D)^2\big], \qquad \Omega_j = \lambda_j\mathbf 1\mathbf 1^\top + \sigma^2 I, \qquad D_{ab} = |a-b|,
+I_A = \frac{A^2-1}{2}\sum_j r_j^2\left[\frac{2A^2+7}{45} + \frac{A^2-4}{90\,(1+Ar_j)} + \frac{A^2-1}{9\,(1+Ar_j)^2}\right].
 ```
 
-and $`I_A \big/ \big(\tfrac{A^4}{45}\sum_j \lambda_j^2/\sigma^4\big) \to 1`$ as $`A \to \infty`$.
+If every $`\lambda_j`$ is unknown, the efficient information drops the third term. If every mean $`m_j`$ is unknown as well, it drops the second term too, and what remains no longer depends on the values of the means or, beyond the factor $`r_j^2`$, on the variances.
 
-*Proof.* The covariance of mode $`j`$ is differentiable at zero from the right with derivative $`-\lambda_j D`$, and the information about a covariance parameter in a centred Gaussian vector is $`\tfrac12\operatorname{tr}[(\Omega^{-1}\dot\Omega)^2]`$. This gives the first claim, with independence across modes giving the sum. For the limit, $`\sigma^2\Omega_j^{-1} = I - w_A\mathbf 1\mathbf 1^\top/A`$ with $`w_A = A\lambda_j/(A\lambda_j+\sigma^2) \to 1`$, so $`\sigma^2\Omega_j^{-1}`$ tends to the projection $`M`$ that removes means. Since $`|a-b| = a + b - 2\min(a,b)`$, we have $`MDM = -2MKM`$ with $`K_{ab} = \min(a,b)`$. The matrix $`MKM`$ is the covariance of demeaned partial sums of unit noise. Scaled by $`A^{-2}`$, its eigenvalues converge to $`(\pi\ell)^{-2}`$, $`\ell = 1, 2, \dots`$, those of demeaned Brownian motion, and they are dominated by a summable sequence, so $`\operatorname{tr}[(MKM)^2] \sim A^4\sum_\ell(\pi\ell)^{-4} = A^4/90`$. Hence $`\operatorname{tr}[(MDM)^2] \sim 4A^4/90`$ and the information is $`\tfrac12(\lambda_j/\sigma^2)^2\cdot 4A^4/90`$. It remains to bound the effect of $`1 - w_A = O(1/A)`$. Write $`\sigma^2\Omega_j^{-1} = M + (1-w_A)J`$ with $`J = \mathbf 1\mathbf 1^\top/A`$. The products in the trace that contain $`J`$ involve $`\lVert D\rVert_F^2 = O(A^4)`$ times at least one factor $`1-w_A`$, hence are $`O(A^3)`$. $`\square`$
+*Proof.* The covariance of the $`A`$ values of mode $`j`$ is $`\Omega_\gamma = \lambda_j(e^{-\gamma|a-b|}) + \sigma^2 I`$, with right derivative $`-\lambda_j D`$ at zero, $`D_{ab} = |a-b|`$. For a Gaussian vector with known mean the information about a covariance parameter is $`\tfrac12\operatorname{tr}[(\Omega^{-1}\dot\Omega)^2]`$. With $`J = \mathbf 1\mathbf 1^\top/A`$ and $`M = I - J`$, $`\sigma^2\Omega_0^{-1} = M + \rho J`$ where $`\rho = 1/(1+Ar_j)`$. Hence
 
-Two consequences matter for design. Precision about the drift rate grows with the square of the number of years, against the square root for the number of independent anomalies. And a single series says little, which is the reason to pool: in the local-level model the maximum likelihood estimate of the drift variance is exactly zero with positive probability even when the truth is not (Shephard and Harvey, 1990).
+```math
+\operatorname{tr}[(\sigma^2\Omega_0^{-1}D)^2] = \operatorname{tr}(MDMD) + 2\rho\operatorname{tr}(MDJD) + \rho^2\operatorname{tr}(JDJD).
+```
 
-**Proposition 4 (value of drift).** Let $`P^s_j`$ and $`P^d_j`$ be the posterior variances of $`z_{j,A+1}`$ claimed by the static and by the drifting forecaster, each knowing $`\lambda_j`$, and $`R^s_j`$ the actual mean squared error of the static one when the truth drifts at rate $`\gamma`$. The expected gain in joint log score for the first month of year $`A+1`$ is
+The three traces follow from $`\operatorname{tr}D^2 = A^2(A^2-1)/6`$, $`\mathbf 1^\top D\mathbf 1 = A(A^2-1)/3`$ and $`\mathbf 1^\top D^2\mathbf 1 = A(A^2-1)(7A^2-8)/60`$, which are sums of powers of integers. They are $`(A^2-1)(2A^2+7)/45`$, $`(A^2-1)(A^2-4)/180`$ and $`(A^2-1)^2/9`$. This gives $`I_A`$.
+
+The derivative of $`\Omega`$ in $`\lambda_j`$ is $`AJ`$. Its own information is $`\tfrac12 A^2\rho^2/\sigma^4`$ and the cross information with $`\gamma`$ is $`-\tfrac12\lambda_j\rho^2 A(A^2-1)/(3\sigma^4)`$. The square of the second over the first is $`\tfrac12 r_j^2\rho^2(A^2-1)^2/9`$, which is the third term. An unknown mean is handled by keeping only the contrasts $`Mx_j`$, whose covariance at $`\gamma = 0`$ is $`\sigma^2M`$ and does not involve $`\lambda_j`$. The information about $`\gamma`$ in the contrasts is $`\tfrac12r_j^2\operatorname{tr}(MDMD)`$. $`\square`$
+
+**Corollary (order).** For fixed $`r_j > 0`$ all three versions are asymptotically $`\frac{A^4}{45}\sum_j r_j^2`$ as $`A\to\infty`$. The constant $`1/45`$ needs $`Ar_j \to \infty`$ in the modes that matter. If instead $`Ar_j \to c_j`$ stays bounded, the known-parameter information keeps the order $`A^4r_j^2`$ and its constant becomes $`\frac1{45}\big[1 + \frac{1}{4(1+c_j)} + \frac{5}{2(1+c_j)^2}\big]`$, up to $`1/12`$ at $`c_j = 0`$. The law describes the information at $`\gamma = 0`$ and says how a short distance from zero, of the order $`A^{-2}`$, is detected. It is not a rate of convergence for a fixed positive $`\gamma`$, where the information grows in proportion to $`A`$, as for any stationary Gaussian process with a smooth spectral density.
+
+Two consequences matter for design. Pooling is essential, because a single series says little: in the local-level model the maximum likelihood estimate of the drift variance is exactly zero with positive probability even when the truth is not (Shephard and Harvey, 1990). And not knowing the level or the size of expected returns costs little information about their drift, since what is lost is of lower order in $`Ar_j`$. The bound extends to the model as it stands. The contrasts are a function of the data, and their law at $`\gamma = 0`$ does not depend on $`\mu`$, $`v_g`$, $`v_c`$ or $`v_o`$. The efficient information with all of these unknown is therefore at least $`\frac{(A^2-1)(2A^2+7)}{90}\sum_j r_j^2`$. Haircuts and unbalanced dates break the argument, and Section 6 treats them numerically.
+
+**Proposition 6 (value of drift).** Let $`P^s_j`$ and $`P^d_j`$ be the posterior variances of $`z_{j,A+1}`$ claimed by the static and by the drifting forecaster, each knowing $`\lambda_j`$ and $`m_j`$, and $`R^s_j`$ the actual mean squared error of the static one when the truth drifts at rate $`\gamma`$. The expected gain in joint log score for the first month of year $`A+1`$ is
 
 ```math
 G = \frac12\sum_j\left[\log\frac{1+P^s_j}{1+P^d_j} + \frac{1+R^s_j}{1+P^s_j} - 1\right] \;\ge\; 0 .
 ```
 
-*Proof.* In the eigenbasis the monthly noise, with weights of one, has unit variance and modes are independent, and the Jacobian of the change of basis cancels in the difference. For each mode the predictive density is Gaussian with variance $`1+P`$, the expected squared error is $`1+P^d_j`$ for the drifting forecaster, whose model is correct, and $`1+R^s_j`$ for the static one. Taking expectations of the log densities gives the bracket. It is an expected Kullback-Leibler divergence, hence not negative. $`\square`$
+*Proof.* In the eigenbasis the monthly noise has unit variance and modes are independent, and the Jacobian of the change of basis cancels in the difference. For each mode the predictive density is Gaussian with variance $`1+P`$, the expected squared error is $`1+P^d_j`$ for the drifting forecaster, whose model is correct, and $`1+R^s_j`$ for the static one. Taking expectations of the log densities gives the bracket. The drifting forecaster reports the true conditional density, so $`G`$ is the expected Kullback-Leibler divergence of the static forecast from it and cannot be negative. $`\square`$
 
-If the forecast month carries a loading $`h`$ while the history carries one, $`P^s_j`$, $`P^d_j`$ and $`R^s_j`$ are each multiplied by $`h^2`$. After a haircut of 58 percent the factor is $`0.42^2 \approx 0.18`$, so the value of tracking an anomaly falls much faster than its return does. The table in `docs/simulation_study.md` evaluates the gain at the dimensions of the real panel.
+If the forecast month carries a loading $`h`$ while the history carries one, $`P^s_j`$, $`P^d_j`$ and $`R^s_j`$ are each multiplied by $`h^2`$. After a haircut of 58 percent the factor is $`0.42^2 \approx 0.18`$, so the value of tracking an anomaly falls much faster than its return does.
 
-Tests: `test_modes_split_a_balanced_panel_into_scalar_models`, `test_information_is_the_variance_of_the_score`, `test_information_approaches_its_fourth_power_law`, `test_expected_gain_matches_simulation`.
+Tests: `test_modes_split_a_balanced_panel_into_scalar_models`, `test_drift_information_matches_its_matrix_definition`, `test_information_is_the_variance_of_the_score`, `test_information_approaches_its_fourth_power_law`, `test_the_constant_of_the_fourth_power_law_depends_on_the_accumulated_signal`, `test_unknown_level_and_variance_cost_only_lower_order_information`, `test_expected_gain_matches_simulation`.
 
 ## 4. The slope of realised returns on forecast revisions
 
-A log score difference mixes two questions: whether the drifting forecast contains information that the static one lacks, and whether using it in full lowers the error. One regression slope separates them. Let $`m^s_t`$ and $`m^d_t`$ be the static and drifting forecasts of $`y_t`$, $`d_t = m^d_t - m^s_t`$ and $`e_t = y_t - m^s_t`$. Define
+A log score difference mixes two questions: whether the drifting forecast contains information that the static one lacks, and whether using it in full lowers the error. One slope separates them. Let $`m^s_t`$ and $`m^d_t`$ be the static and drifting forecasts of $`y_t`$, $`d_t = m^d_t - m^s_t`$, $`e_t = y_t - m^s_t`$, and
 
 ```math
-\hat\beta = \frac{\sum_t d_t^\top C_t^{-1} e_t}{\sum_t d_t^\top C_t^{-1} d_t}, \qquad B = \sum_t d_t^\top C_t^{-1} d_t .
+a_t = d_t^\top C_t^{-1} e_t, \qquad b_t = d_t^\top C_t^{-1} d_t \ge 0 .
 ```
 
-**Proposition 5.** (i) The drifting forecast has the lower $`C^{-1}`$-weighted squared error over the evaluation months if and only if $`\hat\beta > \tfrac12`$. (ii) If the static forecast is the conditional mean of $`y_t`$, each term of the numerator has conditional mean zero. If the drifting forecast is the conditional mean, each term of the numerator has conditional mean $`d_t^\top C_t^{-1} d_t`$, so that $`\hat\beta`$ is centred on one. (iii) Suppose the drifting forecast is the conditional mean, the conditional covariance of $`y_t`$ is $`C_t`$, and the revisions are treated as given. Then the $`z`$ statistic for $`\beta = 0`$ is centred on $`\sqrt B`$ and the one for $`\beta = \tfrac12`$, which is the comparison of weighted errors, on $`\tfrac12\sqrt B`$.
+Let $`\mathcal F_{t-1}`$ be the information used for the forecasts of month $`t`$, so that $`d_t`$, $`C_t`$ and $`b_t`$ are known given $`\mathcal F_{t-1}`$. The estimand and its estimate over $`T`$ evaluation months are
 
-*Proof.* For (i), $`(y_t - m^d_t) = e_t - d_t`$, so the static weighted error minus the drifting one is $`\sum_t (2d_t^\top C_t^{-1}e_t - d_t^\top C_t^{-1}d_t) = 2B(\hat\beta - \tfrac12)`$. For (ii), $`d_t`$ and $`C_t`$ are functions of the past, and the conditional mean of $`e_t`$ is zero in the first case and $`d_t`$ in the second. For (iii), $`\sum_t d_t^\top C_t^{-1}e_t`$ then has mean $`B`$ and variance $`B`$, and $`\hat\beta`$ has standard deviation $`1/\sqrt B`$ around one. $`\square`$
+```math
+\beta_T = \frac{\sum_t \mathrm E\,a_t}{\sum_t\mathrm E\,b_t}, \qquad \hat\beta_T = \frac{\sum_t a_t}{\sum_t b_t} .
+```
 
-A test of equal accuracy between nested forecasts therefore has half the $`z`$ statistic of a test for added information. The point is that of Clark and West (2007), here in a form where the slope itself has a scale: zero means that forecast revisions carry nothing, one means that they come true on average, and one half is where using them in full breaks even. The quantity $`B`$ does not involve the outcomes of the month it scores, and $`1/\sqrt B`$ says how sharp the test can be.
+**Proposition 7 (identification).** Assume $`\mathrm E|a_t|`$ and $`\mathrm E\,b_t`$ are finite and $`\sum_t\mathrm E\,b_t > 0`$. (i) In any sample with $`\sum_t b_t > 0`$, the drifting forecast has the lower $`C^{-1}`$-weighted squared error if and only if $`\hat\beta_T > \tfrac12`$, and it has the lower expected weighted squared error if and only if $`\beta_T > \tfrac12`$. (ii) If the static forecast is the conditional mean of $`y_t`$, then $`\mathrm E[a_t\mid\mathcal F_{t-1}] = 0`$ and $`\beta_T = 0`$. If the drifting forecast is the conditional mean, then $`\mathrm E[a_t\mid\mathcal F_{t-1}] = b_t`$ and $`\beta_T = 1`$. (iii) $`\beta_T`$ minimises $`\sum_t \mathrm E\,\lVert e_t - \beta d_t\rVert^2_{C_t^{-1}}`$.
 
-In the data the conditional covariance is $`C_t`$, scaled by the size of the month, plus posterior variance, and $`C_t`$ is estimated, so (iii) is a guide to design and not the basis of inference. Intervals come from a block bootstrap of $`d_t^\top C_t^{-1}e_t - \beta_0\, d_t^\top C_t^{-1}d_t`$.
+*Proof.* (i) $`y_t - m^d_t = e_t - d_t`$, so the static weighted error minus the drifting one is $`\sum_t(2a_t - b_t)`$, which is $`2(\hat\beta_T - \tfrac12)\sum_t b_t`$. The second statement is the same with expectations. (ii) $`d_t`$ and $`C_t`$ are functions of $`\mathcal F_{t-1}`$ and the conditional mean of $`e_t`$ is zero in the first case and $`d_t`$ in the second. (iii) The criterion is a quadratic in $`\beta`$ with derivative $`2\beta\sum\mathrm E\,b_t - 2\sum\mathrm E\,a_t`$. $`\square`$
 
-Test: `test_slope_terms_are_the_change_in_weighted_error`.
+These are statements about the population ratio. They do not make $`\hat\beta_T`$ unbiased.
+
+**Proposition 8 (bias, consistency, limit law).** Suppose $`\mathrm E[e_t\mid\mathcal F_{t-1}] = \beta d_t`$ for a fixed $`\beta`$, and let $`\xi_t = a_t - \beta b_t`$, $`M_T = \sum_{t\le T}\xi_t`$ and $`B_T = \sum_{t\le T}b_t`$. (i) $`M_T`$ is a martingale and $`\hat\beta_T - \beta = M_T/B_T`$, with mean $`\operatorname{cov}(M_T, 1/B_T)`$ when that exists. It is zero if the whole path of $`(d_t, C_t)`$ is independent of the errors $`e_t - \beta d_t`$, and in general it is not zero, because later revisions react to earlier errors. (ii) If $`\operatorname{var}(y_t\mid\mathcal F_{t-1}) \preceq \kappa C_t`$ for a constant $`\kappa`$, then $`\hat\beta_T \to \beta`$ almost surely on the event $`B_T\to\infty`$. (iii) If in addition there are constants $`s_T\to\infty`$ with $`s_T^{-2}\sum_t\mathrm E[\xi_t^2\mid\mathcal F_{t-1}] \to 1`$ in probability and $`s_T^{-2}\sum_t\mathrm E[\xi_t^2\,1\{|\xi_t| > \epsilon s_T\}\mid\mathcal F_{t-1}] \to 0`$ in probability for every $`\epsilon > 0`$, then $`M_T\big/\big(\sum_t\xi_t^2\big)^{1/2}`$ converges in law to $`N(0,1)`$.
+
+*Proof.* (i) $`\mathrm E[\xi_t\mid\mathcal F_{t-1}] = d_t^\top C_t^{-1}\beta d_t - \beta b_t = 0`$, and $`\hat\beta_T - \beta = \sum(a_t - \beta b_t)/B_T`$. Since $`\mathrm E\,M_T = 0`$, $`\mathrm E[M_T/B_T] = \operatorname{cov}(M_T, 1/B_T)`$. Under the independence named, conditioning on the whole path of $`(d_t, C_t)`$ fixes $`B_T`$ and leaves $`M_T`$ with mean zero. For the general case take one series with $`C = 1`$, two months, $`\beta = 0`$, independent standard normal errors, $`d_1 = 1`$ and $`d_2 = e^{-e_1}`$. The second term of the numerator has conditional mean zero, so
+
+```math
+\mathrm E\,\hat\beta_2 = \mathrm E\,\frac{e_1}{1+e^{-2e_1}} = \tfrac12\,\mathrm E[e_1\tanh e_1] \approx 0.303,
+```
+
+although $`\mathrm E\,a_1 = \mathrm E\,a_2 = 0`$. (ii) Let $`\langle M\rangle_T = \sum_t\mathrm E[\xi_t^2\mid\mathcal F_{t-1}] = \sum_t d_t^\top C_t^{-1}\operatorname{var}(y_t\mid\mathcal F_{t-1})C_t^{-1}d_t \le \kappa B_T`$. A square-integrable martingale converges almost surely where $`\langle M\rangle_\infty < \infty`$, and $`M_T/\langle M\rangle_T\to0`$ almost surely where $`\langle M\rangle_\infty = \infty`$ (Hall and Heyde, 1980, Chapter 2). On $`B_T\to\infty`$ the first case gives $`M_T/B_T\to0`$ at once and the second gives $`|M_T|/B_T \le \kappa\,|M_T|/\langle M\rangle_T \to 0`$. (iii) is the martingale central limit theorem, with the sum of squares in place of the conditional variance (Hall and Heyde, 1980, Chapter 3). $`\square`$
+
+The condition $`B_T\to\infty`$ is not a formality. If the estimated drift is close to zero, the revisions are tiny, $`B_T`$ stays small and the slope is weakly identified, as in a ratio of two means with a small denominator. A confidence set that is always bounded cannot then have its stated coverage (Dufour, 1997). Everything below is therefore about the moments $`a_t - \beta_0b_t`$, which are well behaved for any size of revision, and not about the ratio.
+
+**Power.** Suppose the drifting forecast is the conditional mean, the conditional covariance of $`y_t`$ is $`C_t`$ and $`b_t`$ is close to its expectation. Then $`\sum_t a_t`$ has mean and variance near $`B = \sum_t\mathrm E\,b_t`$, the $`z`$ statistic for $`\beta = 0`$ is centred near $`\sqrt B`$ and the one for $`\beta = \tfrac12`$ near $`\tfrac12\sqrt B`$. A test of equal accuracy between nested forecasts has about half the $`z`$ statistic of a test for added information. The point is that of Clark and West (2007), in a form where the slope itself has a scale: zero means that revisions carry nothing, one that they come true on average, and one half is where using them in full breaks even. This paragraph is a guide to design and not a basis for inference.
+
+### 4.1 Tests and confidence sets
+
+H1 states $`\sum\mathrm E\,a_t > 0`$ and H2 states $`\sum\mathrm E(a_t - \tfrac12b_t) > 0`$. Each is decided by a one-sided test on its own moment. Since $`b_t\ge0`$, H2 implies H1, and the null of H1 is contained in the null of H2.
+
+The test groups the months into the $`q = 11`$ calendar years of the holdout, averages $`x_t = a_t - \beta_0b_t`$ within each year and applies a $`t`$ test with $`q-1`$ degrees of freedom to the eleven averages. Ibragimov and Müller (2010) show that this is valid, for two-sided levels up to 8.3 percent, whenever the group averages are asymptotically independent and Gaussian with a common mean, even if their variances differ. Dependence inside a year is unrestricted. The years are natural groups here, because hyperparameters change on 1 January.
+
+**Proposition 9 (shape of the set).** Let $`\bar a_g`$, $`\bar b_g`$ be the averages of year $`g`$, $`\bar a`$, $`\bar b`$ their means, $`S`$ their sample covariance matrix and $`c`$ the two-sided critical value. The values $`\beta_0`$ that the two-sided test does not reject are the solutions of
+
+```math
+\big(q\bar b^2 - c^2S_{bb}\big)\beta_0^2 - 2\big(q\bar a\bar b - c^2S_{ab}\big)\beta_0 + \big(q\bar a^2 - c^2S_{aa}\big) \le 0 .
+```
+
+The set is a bounded interval that contains $`\hat\beta_T`$ if the mean of $`b`$ is itself significantly different from zero, $`q\bar b^2 > c^2S_{bb}`$. If the inequality is reversed it is the whole line or the complement of a bounded open interval.
+
+*Proof.* The test keeps $`\beta_0`$ if $`q(\bar a - \beta_0\bar b)^2 \le c^2(S_{aa} - 2\beta_0S_{ab} + \beta_0^2S_{bb})`$. Expanding gives the inequality. At $`\beta_0 = \bar a/\bar b`$ the left side of the test is zero, so the set is not empty and contains the estimate. A quadratic with positive leading coefficient that is non-positive somewhere is non-positive on a bounded interval, and one with negative leading coefficient is non-positive on the whole line or outside an open interval. $`\square`$
+
+This is the construction of Fieller (1954). An unbounded set is a finding: the revisions were too small, or too concentrated in a few years, to say what they are worth.
+
+The bootstrap used as a second opinion also has an exact inversion. For draw $`k`$, with bootstrap deviations $`A_k`$ and $`B_k`$ of the two means, comparing the deviation of $`a - \beta_0b`$ with its observed mean is the sign of $`(A_k-\bar a) - \beta_0(B_k-\bar b)`$, which is linear in $`\beta_0`$ and changes at one point. The $`p`$-value is a step function of $`\beta_0`$ with at most one step per draw. Sorting the steps yields the complete set of values that are not rejected, which can have several pieces, without a search and without an outer limit.
+
+**What is proved and what is not.** The theorem of Ibragimov and Müller needs yearly averages that are independent and Gaussian in the limit. Under Proposition 8 the yearly sums of $`\xi_t`$ are uncorrelated. They are not independent, since revisions depend on past errors, and with 132 months no limit theorem is close to exact. For block bootstraps, consistency for the mean of a dependent and moderately heterogeneous series is known (Künsch, 1989; Politis and Romano, 1994; Gonçalves and White, 2002; Shao, 2010), under conditions on memory and on the constancy of the mean that forecasts from an expanding sample are not known to satisfy. Giacomini and White (2006) obtain tests for estimated forecasts by assuming that forecasts use a limited window of the past, which is not the case here either. That the tests have the right size for this procedure is therefore a conjecture supported by simulation. `docs/inference_study.md` reports it for nine processes, and the yearly $`t`$ test comes closest to its nominal level in every one of them.
+
+Tests: `test_the_set_is_bounded_exactly_when_the_revisions_are_significant` and the rest of `tests/test_inference.py`, `test_slope_terms_are_the_change_in_weighted_error`, `test_the_slope_is_biased_when_revisions_answer_past_errors`.
 
 ## 5. No information from the future
 
-The forecast for month $`t`$ of year $`a`$ uses the returns of anomalies published in or before year $`a-1`$, through month $`t-1`$, a noise covariance and hyperparameters computed on the first of January of year $`a`$, and publication metadata of those same anomalies. This holds by construction. It is tested in two ways: rewriting every return from a date onward leaves all earlier scores bit-identical, and rewriting the history of an anomaly that is not yet published changes nothing before its publication.
+The forecast for month $`t`$ of year $`a`$ uses the returns, through month $`t-1`$, of anomalies published in or before year $`a-1`$ with at least 60 months of history on the first of January, a noise estimate and hyperparameters computed on that day, and publication metadata of those same anomalies. This holds by construction. It is tested in two ways: rewriting every return from a date onward leaves all earlier scores bit-identical, and rewriting the history of an anomaly that is not yet published changes nothing before its publication.
 
 One channel cannot be closed. The data are today's reconstruction of each anomaly, with today's CRSP file, and not the numbers an investor held at the time. Results are conditional on the recorded data release.
 
-Tests: `test_forecasts_do_not_use_the_future`, `test_unpublished_anomalies_do_not_leak`.
+Tests: `test_forecasts_do_not_use_the_future`, `test_unpublished_anomalies_do_not_leak`, `test_sixty_months_of_history_are_required`.
 
-## 6. What is not identified or not proved
+## 6. What the data can and cannot identify
 
-The market-wide variance $`v_g`$ belongs to a single path, and with $`\gamma = 0`$ it is not identified at all, since $`\mu`$ absorbs the only draw. It is tied to $`v_c`$ in the primary model, and the cases $`v_g = 0`$ and $`v_g`$ free are ablations.
+Three situations have to be kept apart. A parameter is structurally unidentified if two of its values give the same law of the data. It is weakly identified if the laws differ but the information stays small however much data arrive, or is small in the sample at hand. And an estimate can be settled by the prior and not by the data.
 
-A market-wide decline that arrives while many anomalies are being published can be read either as a publication effect $`p`$ or as a movement of the common deviation. Staggered publication dates separate the two only to the extent that anomalies published at different times share the calendar. The study makes no causal claim about publication.
+**Proposition 10 (the market-wide variance without drift).** Let $`\gamma = 0`$. Under a flat prior on $`\mu`$, $`v_g`$ is structurally unidentified. Under $`\mu\sim N(0,\tau^2)`$ it is identified, but the Fisher information about it is at most $`\tfrac12(\tau^2+v_g)^{-2}`$ for every number of anomalies, categories and years, so no estimator of $`v_g`$ is consistent.
 
-At $`\gamma = 0`$ the parameter lies on the boundary of its space, so the likelihood ratio does not have a $`\chi^2_1`$ law. Its null distribution is simulated.
+*Proof.* With $`\gamma = 0`$ the market-wide deviation is one draw $`g\sim N(0,v_g)`$, and returns depend on $`\mu`$ and $`g`$ only through $`c = \mu+g`$. Given $`c`$ the law of the data does not involve $`v_g`$. Under a flat prior on $`\mu`$, $`c`$ is flat for every $`v_g`$, so $`v_g`$ does not enter. Under the normal prior $`c\sim N(0,\tau^2+v_g)`$, whose variance changes with $`v_g`$. The information about a parameter that enters only through the law of $`c`$ is at most the information in $`c`$ itself, and for one normal draw with variance $`u`$ that is $`1/(2u^2)`$. For the last claim, the joint law of $`c`$ and the data under $`v_g`$ and under $`v_g'`$ differ only in the factor for $`c`$, so the laws of the data for two values of $`v_g`$ are mutually absolutely continuous in the limit of infinite data as well. A consistent estimator would separate them with probability tending to one, which is impossible. $`\square`$
 
-Proposition 3 takes the variances and $`\mu`$ as known and the panel as balanced. No closed form is given for the unbalanced panel with estimated hyperparameters. The simulation study measures that case.
+With $`\tau = 1`$ and $`v_g = 0.0025`$ the bound gives a standard deviation of at least 1.42 for an unbiased estimate, more than five hundred times the parameter. Whatever a fit reports for $`v_g`$ at $`\gamma = 0`$ comes from the prior scale of $`\mu`$. With $`\gamma > 0`$ the market-wide path moves and contributes information that grows with the number of years, at the rate of one series and not of two hundred. The study ties $`v_g`$ to $`v_c`$. That is an assumption, namely that the market-wide deviation is one more draw from the distribution of category deviations, and the cases $`v_g = 0`$ and $`v_g`$ free are ablations.
 
-The plug-in predictive densities ignore uncertainty about hyperparameters and about $`C`$, and treat the size of the coming month as average. Whether this matters at these dimensions is an empirical question, answered by coverage in the simulations and on development data.
+The same argument applies to $`v_c`$ and $`v_o`$ at $`\gamma = 0`$, whose information is bounded by that of as many draws as there are categories and anomalies.
+
+**Proposition 11 (haircut or common movement).** Suppose first that all anomalies are published in the same year $`\tau`$. (i) If publication lowered every expected return by the same amount $`\pi`$, in place of the same share, the information about $`\pi`$ would stay bounded as the number of anomalies grows, for any $`v_g > 0`$ and $`\gamma > 0`$. (ii) Let the haircut be proportional with $`p < 1`$, let $`v_o > 0`$, let $`C`$ be known, and let the noise left after subtracting category averages be independent across categories. Then $`p`$ is consistently estimated as the number of categories with at least two anomalies grows, from the change in the dispersion of expected returns. Suppose now that in some year $`a`$ published and unpublished anomalies coexist. (iii) If the average noise of each group vanishes as the number of categories grows, the ratio of the two average returns tends to $`1-p`$, provided $`\mu+g_a \ne 0`$.
+
+*Proof.* (i) Give the statistician more than the data, namely the path $`(\mu + g_a - \pi 1\{a > \tau\})_a`$. Given this path the data do not involve $`\pi`$. The path is a Gaussian vector of fixed length with a non-singular covariance and a mean that is linear in $`\pi`$, so its information about $`\pi`$ is a finite number that does not depend on the number of anomalies. (ii) Within a category and a year, deviations of yearly averages from their category average have a mean sum of squares equal to $`h^2v_o`$ times the degrees of freedom plus a known noise term, and these sums are independent across categories. By the law of large numbers $`v_o`$ is recovered from years before $`\tau`$ and $`(1-p)^2v_o`$ from years after it, and $`1-p > 0`$ fixes the sign of the root. (iii) Averages of category and individual deviations vanish by the law of large numbers and those of noise by assumption, which leaves $`\mu+g_a`$ for one group and $`(1-p)(\mu+g_a)`$ for the other. $`\square`$
+
+The assumption in (iii) fails if noise has a component common to all anomalies, as it does with the correlation of 0.05 across categories used in the simulations. The ratio then settles down only as years accumulate.
+
+So a decline that hits all published anomalies at once can be told from a market-wide movement only through staggered dates or through the assumption that a haircut is proportional. Both sources are at work in the real panel, and the second is an assumption about functional form that the data cannot confirm.
+
+**Numbers for the real dates.** The table gives lower bounds for standard deviations of unbiased estimates at the start dates, sample ends, publication years and categories of the 206 anomalies known in January 2015, with the noise known. The first figure in a cell treats all other parameters as known and the second treats them as unknown. `scripts/identification_study.py` computes them from the covariance of the score over simulated panels.
+
+| Half-life | True $`\gamma`$ | $`\gamma`$ | $`v_c`$ (true 0.0025) | $`v_o`$ (true 0.0049) | $`s`$ (true 0.26) | $`p`$ (true 0.58) | $`v_g`$ if free (true 0.0025) |
+|---|---|---|---|---|---|---|---|
+| none | 0.0000 | 0.0025, 0.0026 | 0.0012, 0.0012 | 0.0007, 0.0008 | 0.052, 0.055 | 0.044, 0.047 | at least 1.42 |
+| 50 years | 0.0139 | 0.0054, 0.0057 | 0.0011, 0.0011 | 0.0007, 0.0007 | 0.058, 0.061 | 0.051, 0.056 | 0.0046 |
+| 20 years | 0.0347 | 0.0092, 0.0093 | 0.0011, 0.0011 | 0.0007, 0.0007 | 0.054, 0.059 | 0.056, 0.061 | 0.0030 |
+| 7 years | 0.0990 | 0.0214, 0.0222 | 0.0010, 0.0010 | 0.0007, 0.0007 | 0.060, 0.063 | 0.061, 0.064 | 0.0023 |
+
+With 200 panels per row the figures carry a relative error of about 5 percent. The mean of the score over these panels is zero within three standard errors for every parameter, as it must be at the truth, except for $`v_g`$ without drift, where the panels fix $`\mu`$ at 0.15 while the model draws it from its prior. That entry is therefore the bound of Proposition 10. The other parameters cost each other little. No pair of $`\gamma`$, $`s`$ and $`p`$ has a correlation above 0.4, and the staggered dates separate the haircuts from drift well. The variance $`v_g`$ is different. Even with drift its bound is about as large as its true value or larger, which is weak identification at the size of the real panel and the reason for tying it to $`v_c`$.
+
+## 7. What the haircuts are not
+
+The parameters $`s`$ and $`p`$ are average proportional declines after two dates. They are not a model of selection and not an estimate of a causal effect.
+
+A model of selection would say that a paper appears because its sample mean passed some hurdle. The sample mean of a published anomaly then exceeds its expected return by an amount that depends on the expected return itself. If returns have unit variance, the sample has $`T`$ months and publication requires a $`t`$ statistic above $`c`$, the excess is
+
+```math
+\mathrm E[\bar y \mid \bar y\sqrt T > c] - \theta = \frac{1}{\sqrt T}\,\frac{\varphi(c - \theta\sqrt T)}{1 - \Phi(c - \theta\sqrt T)} .
+```
+
+With $`T = 240`$ and $`c = 1.96`$ the share of the published mean that is due to selection is 41 percent for an expected Sharpe ratio of 0.10, 20 percent for 0.15 and 0.2 percent for 0.30. A common $`s`$ averages over such differences, and shrinkage towards the category and the market takes up part of the rest. Conditional on publication the in-sample noise is also no longer Gaussian with mean zero, so the Gaussian density of the original samples is an approximation. How much this matters for the drift rate has to be answered by simulating selection, which the simulation study does not yet do.
+
+The step from $`1-s`$ to $`1-p`$ happens in the January after publication. Anything else that changed for the same anomalies at about that time, such as cheaper trading, is included in it. McLean and Pontiff (2016) discuss the evidence for a causal reading. This study makes none.
+
+**What a positive slope would mean.** $`\beta_T > 0`$ says that revisions of the drifting model predicted part of the static model's errors in the evaluation period. That is evidence about forecasts, conditional on the two models. It is what drifting expected returns would produce, and it is also what a wrong haircut, a single break or slow changes in risk that are priced correctly would produce. It does not show that the drift is mispricing, that it comes from arbitrage, or that it could be traded on.
+
+Tests: `test_selection_does_not_act_as_a_common_haircut`, `test_the_common_variance_cannot_be_learned_without_drift`.
+
+## 8. Open points
+
+The parameter $`\gamma = 0`$ lies on the boundary of its space and the criterion is a plug-in, so the likelihood ratio does not have a $`\chi^2_1`$ law. Its null distribution has to be simulated with the full procedure.
+
+The plug-in predictive densities ignore uncertainty about hyperparameters and noise and treat the size of the coming month as average. Their coverage is an empirical question.
 
 Optimality of the drifting forecaster is relative to the model. If expected returns move by rare large breaks, as in Smith and Timmermann (2022), the filter remains the best linear one for the matching autocovariance and loses its claim to a correct density.
+
+## References
+
+Clark, T. E. and West, K. D. (2007). Approximately normal tests for equal predictive accuracy in nested models. *Journal of Econometrics* 138(1), 291-311.
+
+Dufour, J.-M. (1997). Some impossibility theorems in econometrics with applications to structural and dynamic models. *Econometrica* 65(6), 1365-1388.
+
+Fieller, E. C. (1954). Some problems in interval estimation. *Journal of the Royal Statistical Society B* 16(2), 175-185.
+
+Giacomini, R. and White, H. (2006). Tests of conditional predictive ability. *Econometrica* 74(6), 1545-1578.
+
+Gonçalves, S. and White, H. (2002). The bootstrap of the mean for dependent heterogeneous arrays. *Econometric Theory* 18(6), 1367-1384.
+
+Hall, P. and Heyde, C. C. (1980). *Martingale Limit Theory and Its Application*. Academic Press.
+
+Ibragimov, R. and Müller, U. K. (2010). t-statistic based correlation and heterogeneity robust inference. *Journal of Business and Economic Statistics* 28(4), 453-468.
+
+Jensen, T. I., Kelly, B. and Pedersen, L. H. (2023). Is there a replication crisis in finance? *Journal of Finance* 78(5), 2465-2518.
+
+Künsch, H. R. (1989). The jackknife and the bootstrap for general stationary observations. *Annals of Statistics* 17(3), 1217-1241.
+
+Liu, C., Rubin, D. B. and Wu, Y. N. (1998). Parameter expansion to accelerate EM: the PX-EM algorithm. *Biometrika* 85(4), 755-770.
+
+Marrow, B. and Nagel, S. (2024). Real-time discovery and tracking of return-based anomalies. Working paper, October 2024.
+
+McLean, R. D. and Pontiff, J. (2016). Does academic research destroy stock return predictability? *Journal of Finance* 71(1), 5-32.
+
+Neyman, J. and Scott, E. L. (1948). Consistent estimates based on partially consistent observations. *Econometrica* 16(1), 1-32.
+
+Politis, D. N. and Romano, J. P. (1994). The stationary bootstrap. *Journal of the American Statistical Association* 89(428), 1303-1313.
+
+Schäfer, J. and Strimmer, K. (2005). A shrinkage approach to large-scale covariance matrix estimation and implications for functional genomics. *Statistical Applications in Genetics and Molecular Biology* 4(1), article 32.
+
+Shao, X. (2010). The dependent wild bootstrap. *Journal of the American Statistical Association* 105(489), 218-235.
+
+Shephard, N. G. and Harvey, A. C. (1990). On the probability of estimating a deterministic component in the local level model. *Journal of Time Series Analysis* 11(4), 339-347.
+
+Smith, S. C. and Timmermann, A. (2022). Have risk premia vanished? *Journal of Financial Economics* 145(2), 553-576.
