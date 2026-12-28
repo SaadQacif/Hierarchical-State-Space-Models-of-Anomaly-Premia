@@ -1,0 +1,154 @@
+# Technical audit
+
+This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. No real return has been used for anything reported here.
+
+Last updated on 28 December 2026, after the first three phases of the work plan at the end.
+
+## Summary
+
+| No. | Deficiency | Severity | State |
+|---|---|---|---|
+| 1 | Confidence set for the slope could include values that the test rejects | high | corrected |
+| 2 | Planned bootstrap test rejects too often | high | replaced, measured |
+| 3 | Unbiasedness claimed for a ratio with a random denominator | high | corrected |
+| 4 | Noise covariance used only runs of months with one common mask | high | corrected |
+| 5 | Level of the noise understated in small cross-sections with a fixed tail index | medium | corrected |
+| 6 | Rule of 60 months of history stated and not enforced | medium | corrected |
+| 7 | Non-finite hyperparameters and invalid weights accepted | medium | corrected |
+| 8 | Fourth-power law for the information stated without its conditions | medium | corrected |
+| 9 | Market-wide variance described as unidentified | medium | corrected |
+| 10 | Haircuts open to a reading as selection or as causal effects | medium | corrected in the text, not simulated |
+| 11 | Plug-in criterion described as an exact likelihood | medium | corrected |
+| 12 | Static model not guaranteed to be nested in the numerical optimum | medium | corrected |
+| 13 | No control of error across the four hypotheses | medium | corrected |
+| 14 | No independent check of the filter at full size | low | corrected |
+| 15 | Validity of the test under adaptive forecasts | medium | open, supported by simulation |
+| 16 | A search that starts at an optimum reported as not converged | low | corrected |
+| 17 | Too few synthetic panels to certify size, and none from a wrong model | medium | open, phase 4 |
+
+## Findings
+
+### 1. Confidence set for the slope
+
+The set was found by a root search outward from the estimate within fixed limits. When the test statistic is not monotone in $`\beta_0`$, which happens when revisions are small or concentrated in a few months, the search missed interior values that the test rejects and could return the whole line. In a stress design with concentrated revisions this happened in 505 of 4,000 panels.
+
+The set is now computed exactly. For the yearly $`t`$ test it solves one quadratic inequality (Proposition 9 of `docs/theory.md`). For the bootstraps each draw changes the comparison at one value of $`\beta_0`$, so sorting those values gives every piece of the set. Neither method has an outer limit, and unbounded and disconnected sets are returned as such. H1 and H2 are decided by their own moment tests.
+
+Evidence: `tests/test_inference.py` holds four of the panels that produced the contradiction, and checks membership in the set against a separately computed test on a grid of values for random and extreme inputs, including zero revisions, one month that dominates, and sets in two pieces.
+
+### 2. Size of the planned test
+
+The plan used a moving-block bootstrap with blocks of 12 months. With eight thousand panels for each of nine processes it rejects a true slope in 3.7 to 5.6 percent of cases on one side for a nominal 2.5 percent. Shorter blocks, the stationary bootstrap and the dependent wild bootstrap do better or worse by a little, and none reaches the nominal level in all processes.
+
+The primary test is now a $`t`$ test on the eleven calendar-year averages (Ibragimov and Müller, 2010), with rates between 2.2 and 3.9 percent. The cost is power, which at a half-life of 20 years falls from about 0.89 to 0.82 for a slope above zero when hyperparameters are known.
+
+Evidence: `results/inference.md`, `docs/inference_study.md`. Remaining: the rate of 3.9 percent under persistent volatility with small revisions is above nominal. It is stated in the preregistration.
+
+### 3. Bias of the slope
+
+The theory notes derived that the slope is centred on zero or one from the fact that each monthly term is a martingale difference. That holds for the moment and not for the ratio, because later revisions depend on earlier errors. In a two-month example with no information in the revisions the mean of the estimate is $`\tfrac12\mathrm E[e\tanh e] = 0.303`$.
+
+Propositions 7 and 8 now separate the population ratio, the finite-sample bias, consistency and the limit law, each with its conditions. Consistency needs total revision to grow without bound, which is a real restriction when the estimated drift is near zero.
+
+Evidence: `test_the_slope_is_biased_when_revisions_answer_past_errors` checks the example by quadrature and by simulation.
+
+### 4. Covariance with missing months
+
+Covariances were pooled over runs of months in one year with the same series present. If one series is missing in a different month each time, there are no such runs, and a panel with 192 observed months per series gave no degrees of freedom at all. With 40 percent of months missing at random no panel was usable, and with 10 percent the error was eight times that of the alternatives.
+
+Four estimators were compared on the same panels: pairwise, pairwise with shrinkage, and EM for Gaussian data with missing months, by maximum and by restricted likelihood, with and without shrinkage. Pairwise estimates are unbiased (Proposition 2) and with shrinkage and an eigenvalue floor were positive definite in every panel. EM with restricted likelihood and shrinkage has an error lower by at most 6 percent. EM by maximum likelihood understates variances by 6 to 8 percent because yearly means are incidental parameters. The pairwise estimator with shrinkage is used as the simplest one that the comparison supports.
+
+Evidence: `results/covariance.md`, `test_pooled_covariance_is_unbiased_with_missing_months_and_weights`, `test_covariance_survives_a_mask_that_changes_every_month`. On panels without gaps the new code reproduces the earlier estimate to within rounding. Remaining: months are assumed to be missing for reasons unrelated to that month's return, which has to be examined on the real panel.
+
+### 5. Level of the noise
+
+With a tail index fixed at five, month weights shrink too much when the cross-section is small and the noise is Gaussian, and the level of the noise was understated by 7 percent with 8 anomalies and 4 percent with 13. The tail index is now estimated by maximum likelihood together with the weights, which are normalised in each round.
+
+Evidence: `test_noise_level_and_tail_in_a_small_cross_section`.
+
+### 6. Eligibility
+
+The preregistration admits an anomaly after publication and 60 months of history. The code checked only publication. `Panel.eligible` now applies both conditions, and history, noise estimation and scoring all use it. In the metadata the shortest span from the start of a sample to the January after publication is ten years, so results on synthetic panels, which have no gaps, do not depend on the rule.
+
+Evidence: `test_sixty_months_of_history_are_required`.
+
+### 7. Input checks
+
+NaN and infinite hyperparameters passed the validity check, and so did an infinite weight, a year with months missing and a nearly singular noise covariance. `Hyper` now rejects values that are not finite. `Panel` checks shapes, whole-number years in order, complete interior years and finite positive weights. The noise covariance is rejected if it is not symmetric, not positive definite or has a condition number above one million. The filter refuses to move back in time.
+
+Evidence: the rejection tests in `tests/test_numerics.py` and `tests/test_model.py`.
+
+### 8. Information about drift
+
+The statement that information grows as $`A^4`$ was given for known parameters and without the regime in which its constant holds. Proposition 5 now has the exact information for any number of years, and the efficient information when signal variances and means are unknown. The law with constant $`1/45`$ needs the signal accumulated over the history to dominate the noise in the modes that matter, and it describes a neighbourhood of zero of order $`A^{-2}`$. Not knowing the level and the variance costs only lower-order information.
+
+Evidence: `test_drift_information_matches_its_matrix_definition` compares the closed forms with traces and Schur complements computed numerically, and `test_unknown_level_and_variance_cost_only_lower_order_information` checks the order.
+
+### 9. Market-wide variance
+
+The notes said that $`v_g`$ is not identified without drift. Under the proper prior on $`\mu`$ that is false, because $`v_g`$ changes the law of the data. What is true is that its information is bounded by $`\tfrac12(1+v_g)^{-2}`$ for any amount of data, so it cannot be estimated consistently and any fitted value reflects the prior. Proposition 10 states and proves both, and Section 6 separates structural non-identification, weak identification and reliance on a prior.
+
+Evidence: `test_the_common_variance_cannot_be_learned_without_drift`.
+
+### 10. Meaning of the haircuts
+
+Section 7 of the notes states that the two haircuts are average proportional declines, derives the selection bias of a published mean under a $`t`$ hurdle, and shows that it depends strongly on the true mean, so a common haircut is not a selection model. Proposition 11 shows when a haircut can be told from a market-wide movement. Remaining: the effect of selection on the drift estimate has not been simulated. This belongs to phase 4.
+
+Evidence: `test_selection_does_not_act_as_a_common_haircut`.
+
+### 11. Plug-in criterion
+
+Section 1.2 now says that the maximised function is an exact likelihood for a given noise covariance and given weights, and a plug-in criterion when these are estimated from the same returns. Proposition 3 gives what survives. The null distribution of the likelihood ratio has to be simulated with noise estimation included.
+
+### 12. Nested optimisation
+
+A static optimum that is missed inflates the likelihood ratio. `fit_nested` starts the drifting search at the static optimum, repeats the static search from the drifting one, and falls back to a start at zero drift, so the drifting criterion cannot end below the static one. Each fit reports its remaining slope, the spread over starting points and the parameters on a bound, and `drift_profile` gives the criterion along the drift rate.
+
+Evidence: `test_drifting_optimum_is_never_below_the_static_one` and `results/numerics.json`. On eight full-size panels, four without drift and four with a half-life of 20 years, searches from six drift rates between 0.001 and 1 ended within 0.006 of each other in log density and within 0.0001 in the drift rate. A profile over 14 rates, which reaches the maximum by another route, had one peak on each panel and exceeded the reported optimum by at most 0.0001. Remaining: these are panels drawn from the model, and a real panel may have a less regular criterion.
+
+### 13. Several hypotheses
+
+H4 is tested alone at 0.025 one-sided. H1, H2 and the six comparisons of H3 form a fixed sequence at 0.025 with Holm's correction in the last step. The chance of any false confirmatory claim is at most 5 percent if each test has its size. The argument is in Section 5 of the preregistration.
+
+### 14. Independent implementations
+
+The compressed filter agrees with a density written out as one Gaussian vector on small panels and with a square-root filter that processes single months. At full size, 206 anomalies and 624 months, the two filters were compared for seven sets of hyperparameters, among them no drift, a rate of $`10^{-10}`$, the largest rate, variances of $`10^{-12}`$ and loadings of zero. Differences in the criterion agree to $`4\times10^{-10}`$, state means to $`2\times10^{-14}`$ and covariances to $`3\times10^{-14}`$ in relative norm. The subtractive update of the fast filter is therefore kept. It loses accuracy when the noise is nearly singular, with errors above $`10^{-4}`$ in the criterion at condition numbers beyond one million, which is why such a matrix is refused.
+
+Evidence: `test_likelihood_equals_the_dense_gaussian_density`, `test_three_implementations_agree`, `test_fast_update_matches_the_square_root_filter_up_to_the_allowed_condition`, `results/numerics.json`.
+
+### 15. Validity under adaptive forecasts
+
+No theorem found so far covers forecasts that learn from an expanding sample with 132 evaluation months. Giacomini and White (2006) need a limited window. The test's validity here is a conjecture supported by the simulations of finding 2, in which hyperparameters are fixed, and by the full study in `docs/simulation_study.md`, in which they are estimated at the start.
+
+### 16. Convergence flag
+
+When the drifting optimum is at zero drift, the search is started once more at that point and its line search fails, because there is nowhere to go. In 7 of 360 synthetic panels this was reported as a failure to converge. A stop at the starting point now counts as converged if no feasible derivative of the criterion exceeds 0.05 in the scaled coordinates. The seven panels were run again and every estimate and score was identical.
+
+Evidence: `test_drifting_optimum_is_never_below_the_static_one` requires convergence in panels with and without drift.
+
+### 17. Reach of the simulation study
+
+The study with estimated hyperparameters has 40 to 80 panels per cell. That orders the cells but gives a standard error of up to 0.08 for a rate, so the size of H1 at the 2.5 percent level is certified only by the larger study with known hyperparameters (finding 2). All panels follow the fitted model apart from the tails of the noise. Both limits are the subject of phase 4.
+
+## Checks at the time of writing
+
+All 117 tests pass on Python 3.13.18, from the working copy and from a fresh clone, and the linter reports nothing. The continuous integration file is in the repository and has not run yet, since the repository is not hosted. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and 360 full panels were all run on the present code for the parts they use, and their tables are in `results`.
+
+## Work plan
+
+The order puts first what could overturn a later result. A phase is closed when its evidence is in this file.
+
+| Phase | Content | Priority | State |
+|---|---|---|---|
+| 1 | Mathematics: slope, information, identification, criterion | 1 | done |
+| 2 | Inference: exact sets, choice of test, error control | 1 | done |
+| 3 | Missing data, eligibility, validation, numerics | 1 | done |
+| 4 | Simulation: 1,000 or more panels per cell on the 212 anomalies, wrong models (breaks, selection, volatility regimes, changing correlations), H4 with its simulated null, hyperparameters refitted each January | 2 | next |
+| 5 | Literature: position against work since 2024, claims of novelty checked one by one | 3 | |
+| 6 | Data: release pinned by digest, transformations, missing-month report, no redistribution | 3 | |
+| 7 | The six simpler rules, each checked against a closed form or a second implementation | 3 | |
+| 8 | Development study on 1990 to 2009, validation on 2010 to 2014, freeze | 4 | |
+| 9 | Continuous integration, pinned environment, one command per table | 4 | |
+| 10 | Holdout, once, and the article | 5 | |
+
+Phase 4 comes before any real return is read. Its largest cost is refitting each January, about eleven times the present cost per panel, so the number of panels per cell will be set by the precision each question needs. The holdout from January 2015 stays closed until the preregistration is frozen.

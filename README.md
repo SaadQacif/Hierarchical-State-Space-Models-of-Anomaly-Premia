@@ -4,7 +4,7 @@ Two hundred or so stock market anomalies have been published. Their average retu
 
 The model is a hierarchical state-space model for volatility-scaled long-short returns. Expected returns follow a stationary process around a common mean, share market-wide and category-level movements, and lose a share of their size after the original sample and again after publication. Constant expected returns are the special case of zero drift, so the comparison is between two versions of one likelihood that differ in a single parameter.
 
-The study is at the stage before data. The filter, the estimator, the real-time scoring and the inference are written and tested, and their behaviour is measured on synthetic panels with the dates of the real one. No anomaly return has been downloaded. The design is in [PREREGISTRATION.md](PREREGISTRATION.md), which is a draft. The derivations are in [docs/theory.md](docs/theory.md), the synthetic results in [docs/simulation_study.md](docs/simulation_study.md), and the order of work in [docs/ROADMAP.md](docs/ROADMAP.md).
+The study is at the stage before data. The filter, the estimator, the real-time scoring and the inference are written and tested, and their behaviour is measured on synthetic panels with the dates of the real one. No anomaly return has been downloaded. The design is in [PREREGISTRATION.md](PREREGISTRATION.md), which is a draft. The derivations are in [docs/theory.md](docs/theory.md). The synthetic results are in [docs/simulation_study.md](docs/simulation_study.md) for the whole procedure and in [docs/inference_study.md](docs/inference_study.md) for the test. [AUDIT.md](AUDIT.md) records each known deficiency with its correction and its evidence, and holds the work plan.
 
 ## Running it
 
@@ -13,9 +13,14 @@ python -m pip install -e ".[dev]"
 python -m pytest
 python scripts/simulation_study.py --cell drift20 --first 0 --count 20
 python scripts/simulation_report.py
+python scripts/inference_study.py --replications 8000
+python scripts/inference_report.py
+python scripts/covariance_study.py
+python scripts/identification_study.py
+python scripts/numerics_study.py
 ```
 
-The simulation script downloads the public documentation file of the Open Source Asset Pricing project, which holds sample and publication years but no returns, and checks its digest.
+Each script writes its table to `results`. The study scripts download the public documentation file of the Open Source Asset Pricing project, which holds sample and publication years but no returns, and check its digest.
 
 ## Data and terms
 
