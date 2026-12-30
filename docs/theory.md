@@ -227,7 +227,7 @@ A model of selection would say that a paper appears because its sample mean pass
 \mathrm E[\bar y \mid \bar y\sqrt T > c] - \theta = \frac{1}{\sqrt T}\,\frac{\varphi(c - \theta\sqrt T)}{1 - \Phi(c - \theta\sqrt T)} .
 ```
 
-With $`T = 240`$ and $`c = 1.96`$ the share of the published mean that is due to selection is 41 percent for an expected Sharpe ratio of 0.10, 20 percent for 0.15 and 0.2 percent for 0.30. A common $`s`$ averages over such differences, and shrinkage towards the category and the market takes up part of the rest. Conditional on publication the in-sample noise is also no longer Gaussian with mean zero, so the Gaussian density of the original samples is an approximation. How much this matters for the drift rate has to be answered by simulating selection, which the simulation study does not yet do.
+With $`T = 240`$ and $`c = 1.96`$ the share of the published mean that is due to selection is 41 percent for an expected Sharpe ratio of 0.10, 20 percent for 0.15 and 0.2 percent for 0.30. A common $`s`$ averages over such differences, and shrinkage towards the category and the market takes up part of the rest. Conditional on publication the in-sample noise is also no longer Gaussian with mean zero, so the Gaussian density of the original samples is an approximation. How much this matters for the drift rate is a question for simulation, and one of the processes of the simulation study publishes only the anomalies whose $`t`$ statistic exceeds 1.96.
 
 The step from $`1-s`$ to $`1-p`$ happens in the January after publication. Anything else that changed for the same anomalies at about that time, such as cheaper trading, is included in it. McLean and Pontiff (2016) discuss the evidence for a causal reading. This study makes none.
 
