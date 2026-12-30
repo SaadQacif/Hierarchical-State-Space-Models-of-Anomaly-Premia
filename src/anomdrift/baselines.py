@@ -15,7 +15,7 @@ import numpy as np
 from scipy.stats import norm
 
 from anomdrift.criterion import compress
-from anomdrift.fit import NestedFit, fit_nested, fit_static
+from anomdrift.fit import STUDY, NestedFit, Variant, fit_nested, fit_static
 from anomdrift.model import Filter, Hyper, check_noise
 from anomdrift.noise import Noise, estimate_noise
 from anomdrift.panel import POST_PUBLICATION, Panel
@@ -90,7 +90,9 @@ def posterior(hyper: Hyper, known: Panel, noise: np.ndarray, year: int) -> np.nd
 
 def static_plain(year: int, known: Panel, noise: Noise) -> np.ndarray:
     """Hierarchical shrinkage with constant expected returns and no haircuts."""
-    return posterior(fit_static(known, noise.cov, haircut=False).hyper, known, noise.cov, year)
+    return posterior(
+        fit_static(known, noise.cov, variant=Variant(haircut=False)).hyper, known, noise.cov, year
+    )
 
 
 def discounted(half_life: float) -> Rule:
@@ -107,13 +109,16 @@ def discounted(half_life: float) -> Rule:
 class Models:
     """The static and the drifting model, estimated again each year from the last optimum."""
 
-    def __init__(self) -> None:
+    def __init__(self, variant: Variant = STUDY) -> None:
+        self.variant = variant
         self.fits: dict[int, NestedFit] = {}
 
     def fit(self, year: int, known: Panel, noise: Noise) -> NestedFit:
         if year not in self.fits:
             previous = self.fits.get(year - 1)
-            self.fits[year] = fit_nested(known, noise.cov, starts=(0.03,), previous=previous)
+            self.fits[year] = fit_nested(
+                known, noise.cov, self.variant, starts=(0.03,), previous=previous
+            )
         return self.fits[year]
 
     def static(self, year: int, known: Panel, noise: Noise) -> np.ndarray:
@@ -145,7 +150,11 @@ class YearlyErrors:
 
 
 def yearly_errors(
-    panel: Panel, rules: Mapping[str, Rule], first_year: int, last_year: int
+    panel: Panel,
+    rules: Mapping[str, Rule],
+    first_year: int,
+    last_year: int,
+    noise_model: Callable[[Panel], Noise] = estimate_noise,
 ) -> YearlyErrors:
     """Forecast each calendar year on its first day and compare with the average that follows.
 
@@ -157,7 +166,7 @@ def yearly_errors(
     count = np.empty(years.size, dtype=int)
     for k, year in enumerate(years):
         known = panel.known_at(int(year))
-        noise = estimate_noise(known)
+        noise = noise_model(known)
         check_noise(noise.cov, known.n)
         known = known.weighted(noise.weight)
         rows = panel.year == year

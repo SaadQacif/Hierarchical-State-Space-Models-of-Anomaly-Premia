@@ -55,6 +55,7 @@ def log_scores(
     return float(joint / y.size), float(marginal), float(inside), float(z @ z / y.size)
 
 
+NoiseModel = Callable[[Panel], Noise]
 HyperRule = Callable[[int, Panel, Noise], Hyper]
 
 
@@ -64,6 +65,7 @@ def real_time_scores(
     first_year: int,
     last_year: int,
     reference: str = "static",
+    noise_model: NoiseModel = estimate_noise,
 ) -> dict[str, list[Score]]:
     """Score every rule on the eligible anomalies, year by year.
 
@@ -77,7 +79,7 @@ def real_time_scores(
     order = [reference, *(name for name in rules if name != reference)]
     for year in range(first_year, last_year + 1):
         known = panel.known_at(year)
-        noise = estimate_noise(known)
+        noise = noise_model(known)
         check_noise(noise.cov, known.n)
         known = known.weighted(noise.weight)
         history = compress(known, noise.cov)

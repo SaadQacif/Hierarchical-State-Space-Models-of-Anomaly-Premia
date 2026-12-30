@@ -156,7 +156,7 @@ def value_and_gradient(
     recursions of de Jong (1989), (r r' - N) / 2 is the derivative in the covariance of the
     predicted state and r the derivative in its mean.
     """
-    n, phi, gamma = cluster.size, hyper.phi, hyper.gamma
+    n, gamma = cluster.size, hyper.gamma
     v = np.asfortranarray(prior_covariance(hyper, cluster))
     mean = np.zeros(n + 1)
     cov = np.zeros((n + 1, n + 1), order="F")
@@ -180,30 +180,32 @@ def value_and_gradient(
         gap = years[k + 1].year - block.year if k + 1 < len(years) else 0
         tape.append((inverse, solved, gain, mean, cov, gap))
         if gap and gamma > 0:
-            step = np.exp(-gamma * gap)
+            step, fresh = hyper.transition(gap)
             mean = np.append(mean[0], step * mean[1:])
             scale = np.append(1.0, np.full(n, step))
             cov = step**2 * cov
             cov[0] = tape[-1][4][0] * scale
             cov[:, 0] = cov[0]
-            cov[1:, 1:] += -np.expm1(-2.0 * gamma * gap) * v
+            cov[1:, 1:] += fresh * v
         elif gap:
             cov = cov.copy(order="F")
 
     # With r and N of the state just after a block, going from the last block to the first.
     r, big = np.zeros(n + 1), np.zeros((n + 1, n + 1), order="F")
-    d_v, d_phi, d_loading = np.zeros((n, n), order="F"), 0.0, np.zeros(3)
+    d_v, d_gamma, d_loading = np.zeros((n, n), order="F"), 0.0, np.zeros(3)
     for block, (inverse, solved, gain, mean, cov, gap) in zip(years[::-1], tape[::-1], strict=True):
         if gap:
-            # Undo the time step: r and N belong to the predicted state of the next block. With
-            # W = (r r' - N) / 2, the derivative in phi needs the sum of W times (P - V).
-            step = phi**gap
-            r_own, moved = r[1:], cov[1:, 1:] - v
-            product = r_own @ moved @ r_own - np.einsum("ij,ij->", big[1:, 1:], moved)
-            slope = r_own @ mean[1:] + (r[0] * r_own - big[0, 1:]) @ cov[0, 1:] + step * product
-            d_phi += slope * gap * phi ** (gap - 1)
+            # Undo the time step: r and N belong to the predicted state of the next block. The
+            # derivative in its covariance is (r r' - N) / 2.
+            step, fresh = hyper.transition(gap)
+            step_slope, fresh_slope = hyper.transition_slope(gap)
+            r_own, own = r[1:], cov[1:, 1:]
+            carried = r_own @ own @ r_own - np.einsum("ij,ij->", big[1:, 1:], own)
+            added = r_own @ v @ r_own - np.einsum("ij,ij->", big[1:, 1:], v)
+            edges = r_own @ mean[1:] + (r[0] * r_own - big[0, 1:]) @ cov[0, 1:]
+            d_gamma += step_slope * (edges + step * carried) + 0.5 * fresh_slope * added
             if gamma > 0:
-                d_v += (0.5 * (1.0 - step**2)) * (np.multiply.outer(r_own, r_own) - big[1:, 1:])
+                d_v += (0.5 * fresh) * (np.multiply.outer(r_own, r_own) - big[1:, 1:])
                 edge = big[0] * step
                 edge[0] = big[0, 0]
                 r[1:] *= step
@@ -242,7 +244,7 @@ def value_and_gradient(
         "v_common": float(d_v.sum()),
         "v_cluster": float(d_v[same].sum()),
         "v_own": float(np.trace(d_v)),
-        "gamma": float(-phi * d_phi),
+        "gamma": float(d_gamma),
         "haircut_sample": float(-d_loading[1]),
         "haircut_published": float(-d_loading[2]),
     }
@@ -259,13 +261,12 @@ def _forward(hyper: Hyper, years: list[Year], cluster: np.ndarray) -> float:
     total, previous = 0.0, None
     for block in years:
         if previous is not None and hyper.gamma > 0:
-            elapsed = hyper.gamma * (block.year - previous)
-            step = np.exp(-elapsed)
+            step, fresh = hyper.transition(block.year - previous)
             mean[1:] *= step
             cov[0, 1:] *= step
             cov[1:, 0] *= step
             cov[1:, 1:] *= step**2
-            cov[1:, 1:] += -np.expm1(-2.0 * elapsed) * v
+            cov[1:, 1:] += fresh * v
         previous = block.year
         at = _state_index(block.present)
         h = hyper.loading[block.stage]

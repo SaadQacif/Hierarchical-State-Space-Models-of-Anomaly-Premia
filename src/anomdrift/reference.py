@@ -13,8 +13,13 @@ def dense_covariance(hyper: Hyper, panel: Panel, noise: np.ndarray) -> np.ndarra
     """Covariance of the whole stacked panel, month by month, written out from the model."""
     months, n = panel.y.shape
     h = hyper.loading[panel.stage()].ravel()
-    gap = np.abs(np.subtract.outer(panel.year, panel.year))
-    signal = np.kron(np.exp(-hyper.gamma * gap), prior_covariance(hyper, panel.cluster))
+    if hyper.walk:
+        first = panel.year[(~np.isnan(panel.y)).any(axis=1)][0]
+        since = np.minimum.outer(panel.year, panel.year) - first
+        time = 1.0 + 2.0 * hyper.gamma * since
+    else:
+        time = np.exp(-hyper.gamma * np.abs(np.subtract.outer(panel.year, panel.year)))
+    signal = np.kron(time, prior_covariance(hyper, panel.cluster))
     signal += hyper.mu_sd**2
     return np.outer(h, h) * signal + np.kron(np.diag(1.0 / panel.weight), noise)
 

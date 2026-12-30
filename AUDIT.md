@@ -151,7 +151,7 @@ Evidence: `tests/test_processes.py` checks that null panels keep dates, gaps and
 
 ## Checks at the time of writing
 
-All 180 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and 360 full panels were all run on the present code for the parts they use, and their tables are in `results`.
+All 191 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and 360 full panels were all run on the present code for the parts they use, and their tables are in `results`.
 
 ## Work plan
 

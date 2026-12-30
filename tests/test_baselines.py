@@ -16,7 +16,7 @@ from anomdrift.baselines import (
     static_plain,
     yearly_errors,
 )
-from anomdrift.fit import fit_static
+from anomdrift.fit import Variant, fit_static
 from anomdrift.model import Hyper, prior_covariance
 from anomdrift.noise import Noise, estimate_noise
 from anomdrift.panel import Panel
@@ -81,7 +81,7 @@ def test_discoveries_agree_with_scipy(known):
 def test_static_shrinkage_is_the_closed_form(known):
     """Posterior mean from the summed precision, without a filter."""
     part, noise = known
-    hyper = fit_static(part, noise.cov, haircut=False).hyper
+    hyper = fit_static(part, noise.cov, variant=Variant(haircut=False)).hyper
     assert hyper.haircut_published == 0.0
     precision, score = np.zeros((part.n, part.n)), np.zeros(part.n)
     for t in range(len(part.year)):

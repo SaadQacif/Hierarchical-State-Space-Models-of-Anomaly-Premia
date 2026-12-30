@@ -56,28 +56,62 @@ class NestedFit:
         return max(0.0, 2.0 * (self.drifting.log_likelihood - self.static.log_likelihood))
 
 
-class _Problem:
-    """The criterion in scaled coordinates (v_cluster, v_own[, s, p][, gamma])."""
+@dataclass(frozen=True)
+class Variant:
+    """Which model is fitted. The default is the model of the study, the others are ablations.
 
-    def __init__(self, panel: Panel, noise: np.ndarray, haircut: bool) -> None:
+    ``common`` says how the market-wide variance is set: ``tied`` to the category variance,
+    ``zero``, ``free``, or ``alone``, which is free with no category term.
+    """
+
+    haircut: bool = True
+    common: str = "tied"
+    walk: bool = False
+
+    def __post_init__(self) -> None:
+        if self.common not in ("tied", "zero", "free", "alone"):
+            raise ValueError(f"unknown treatment of the market-wide variance {self.common!r}")
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        first = {"free": ("v_common", "v_cluster"), "alone": ("v_common",)}
+        cuts = ("haircut_sample", "haircut_published") if self.haircut else ()
+        return (*first.get(self.common, ("v_cluster",)), "v_own", *cuts)
+
+    def hyper(self, values: dict[str, float], gamma: float) -> Hyper:
+        full = {"v_common": 0.0, "v_cluster": 0.0} | values
+        if self.common == "tied":
+            full["v_common"] = full["v_cluster"]
+        return Hyper(**full, gamma=gamma, walk=self.walk)
+
+
+STUDY = Variant()
+
+
+class _Problem:
+    """The criterion in scaled coordinates, variances first, then haircuts, then gamma."""
+
+    def __init__(self, panel: Panel, noise: np.ndarray, variant: Variant) -> None:
         check_noise(noise, panel.n)
         # The order of the anomalies does not matter to the criterion. By first month, the ones
         # present in a year mostly adjoin, which saves copies.
         order = np.argsort(np.argmax(~np.isnan(panel.y), axis=0), kind="stable")
         sorted_panel = panel.columns(order)
-        self.cluster, self.haircut = sorted_panel.cluster, haircut
+        self.cluster, self.variant, self.names = sorted_panel.cluster, variant, variant.names
         self.years = compress(sorted_panel, noise[np.ix_(order, order)])
         self.static = StaticCriterion(self.years, self.cluster)
         self.evaluations = 0
-        self.names = ("v_cluster", "v_own", *(("haircut_sample", "haircut_published") * haircut))
-        self.unit = np.array([VARIANCE_UNIT] * 2 + [HAIRCUT_UNIT] * (2 * haircut))
-        self.bounds = [(0.0, VARIANCE_MAX / VARIANCE_UNIT)] * 2
-        self.bounds += [(-1.0 / HAIRCUT_UNIT, 1.0 / HAIRCUT_UNIT)] * (2 * haircut)
-        self.first = np.array([0.005, 0.005] + [0.2, 0.4] * haircut) / self.unit
+        cut = np.array([name.startswith("haircut") for name in self.names])
+        self.unit = np.where(cut, HAIRCUT_UNIT, VARIANCE_UNIT)
+        self.bounds = [
+            (-1.0 / HAIRCUT_UNIT, 1.0 / HAIRCUT_UNIT) if c else (0.0, VARIANCE_MAX / VARIANCE_UNIT)
+            for c in cut
+        ]
+        start = {"haircut_sample": 0.2, "haircut_published": 0.4}
+        self.first = np.array([start.get(name, 0.005) for name in self.names]) / self.unit
 
     def hyper(self, x: np.ndarray, gamma: float) -> Hyper:
-        v_cluster, v_own, *cuts = x * self.unit
-        return Hyper(v_cluster, v_cluster, v_own, gamma, *cuts)
+        return self.variant.hyper(dict(zip(self.names, x * self.unit, strict=True)), gamma)
 
     def point(self, hyper: Hyper) -> np.ndarray:
         return np.array([getattr(hyper, name) for name in self.names]) / self.unit
@@ -89,7 +123,8 @@ class _Problem:
             value, slope = self.static.value_and_gradient(hyper)
         else:
             value, slope = value_and_gradient(hyper, self.years, self.cluster)
-        slope["v_cluster"] += slope["v_common"]
+        if self.variant.common == "tied":
+            slope["v_cluster"] += slope["v_common"]
         head = np.array([slope[name] for name in self.names]) * self.unit
         return value, np.append(head, slope.get("gamma", np.nan) * GAMMA_UNIT)
 
@@ -105,7 +140,8 @@ class _Problem:
             value, slope = self.evaluate(x[:-1], rate)
             if rate == 0.0:  # the static form does not know the derivative in gamma
                 slope = value_and_gradient(self.hyper(x[:-1], 0.0), self.years, self.cluster)[1]
-                slope["v_cluster"] += slope["v_common"]
+                if self.variant.common == "tied":
+                    slope["v_cluster"] += slope["v_common"]
                 head = np.array([slope[name] for name in self.names]) * self.unit
                 slope = np.append(head, slope["gamma"] * GAMMA_UNIT)
             return -value, -slope
@@ -137,15 +173,15 @@ class _Problem:
         )
 
 
-def fit_static(panel: Panel, noise: np.ndarray, haircut: bool = True) -> Fit:
-    problem = _Problem(panel, noise, haircut)
+def fit_static(panel: Panel, noise: np.ndarray, variant: Variant = STUDY) -> Fit:
+    problem = _Problem(panel, noise, variant)
     return problem.fit([problem.solve(problem.first, 0.0)], drift=False)
 
 
 def fit_nested(
     panel: Panel,
     noise: np.ndarray,
-    haircut: bool = True,
+    variant: Variant = STUDY,
     starts: tuple[float, ...] = (0.03, 0.3),
     previous: NestedFit | None = None,
 ) -> NestedFit:
@@ -157,7 +193,7 @@ def fit_nested(
     a static optimum that was missed would inflate the likelihood ratio. With ``previous``, a fit
     to slightly less data, both searches start from its optima and ``starts`` is not used.
     """
-    problem = _Problem(panel, noise, haircut)
+    problem = _Problem(panel, noise, variant)
 
     def lowest(solutions: list) -> OptimizeResult:
         return min(solutions, key=lambda pair: pair[0].fun)[0]
@@ -178,14 +214,14 @@ def fit_nested(
 
 
 def drift_profile(
-    panel: Panel, noise: np.ndarray, rates: np.ndarray, haircut: bool = True
+    panel: Panel, noise: np.ndarray, rates: np.ndarray, variant: Variant = STUDY
 ) -> np.ndarray:
     """Criterion maximised over the other coordinates at each drift rate.
 
     Neighbouring rates start from each other's solution, first upwards and then downwards, and
     the better value is kept.
     """
-    problem = _Problem(panel, noise, haircut)
+    problem = _Problem(panel, noise, variant)
     order = np.argsort(rates)
     best = np.full(len(rates), -np.inf)
     for sweep in (order, order[::-1]):

@@ -26,7 +26,12 @@ LOG_2PI = float(np.log(2.0 * np.pi))
 
 @dataclass(frozen=True)
 class Hyper:
-    """Variances are of monthly Sharpe ratios. ``gamma`` is the yearly rate of mean reversion."""
+    """Variances are of monthly Sharpe ratios. ``gamma`` is the yearly rate of mean reversion.
+
+    With ``walk`` expected returns follow a random walk with yearly variance 2 * gamma * V in
+    place of the stationary process. The two agree to first order in gamma over one year, and
+    the walk serves as an ablation.
+    """
 
     v_common: float
     v_cluster: float
@@ -35,6 +40,7 @@ class Hyper:
     haircut_sample: float = 0.0
     haircut_published: float = 0.0
     mu_sd: float = 1.0
+    walk: bool = False
 
     def __post_init__(self) -> None:
         if not all(np.isfinite(getattr(self, f.name)) for f in fields(self)):
@@ -50,6 +56,19 @@ class Hyper:
     def loading(self) -> np.ndarray:
         """Loading by stage: in sample, post sample, post publication."""
         return np.array([1.0, 1.0 - self.haircut_sample, 1.0 - self.haircut_published])
+
+    def transition(self, years: int) -> tuple[float, float]:
+        """Factor on the deviations and share of V that is added over ``years`` years."""
+        if self.walk:
+            return 1.0, 2.0 * self.gamma * years
+        return float(np.exp(-self.gamma * years)), float(-np.expm1(-2.0 * self.gamma * years))
+
+    def transition_slope(self, years: int) -> tuple[float, float]:
+        """Derivatives of ``transition`` in gamma."""
+        if self.walk:
+            return 0.0, 2.0 * years
+        step = float(np.exp(-self.gamma * years))
+        return -years * step, 2.0 * years * step**2
 
     def static(self) -> Hyper:
         return replace(self, gamma=0.0)
@@ -102,19 +121,18 @@ class Filter:
         self.loading = hyper.loading
 
     def next_year(self, years: int = 1) -> None:
-        """Move the state forward by whole years. The prior is stationary, so gaps are exact."""
+        """Move the state forward by whole years, in one step of any length."""
         if years < 0:
             raise ValueError("the filter cannot move back in time")
-        elapsed = self.hyper.gamma * years
-        if elapsed == 0.0:
+        if years == 0 or self.hyper.gamma == 0.0:
             return
-        phi = np.exp(-elapsed)
+        phi, fresh = self.hyper.transition(years)
         mean, cov = self.state.mean, self.state.cov
         mean[1:] *= phi
         cov[0, 1:] *= phi
         cov[1:, 0] *= phi
         cov[1:, 1:] *= phi**2
-        cov[1:, 1:] += -np.expm1(-2.0 * elapsed) * self.v
+        cov[1:, 1:] += fresh * self.v
 
     def predict(self, present: np.ndarray, stage: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Mean and covariance of the expected returns h * theta of the listed anomalies."""
