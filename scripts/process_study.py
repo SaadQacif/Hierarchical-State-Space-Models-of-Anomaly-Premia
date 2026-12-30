@@ -2,6 +2,7 @@
 
     python scripts/process_study.py --panels 200 --workers 4
     python scripts/process_study.py --panels 200 --process selection --workers 8
+    python scripts/process_study.py --first 200 --hours 3 --workers 8
 
 Each panel has the 212 anomalies on their real dates. On 1 January of every year from 2015 to 2025
 the noise and the hyperparameters are estimated again on what is known that day, and the months of
@@ -11,6 +12,10 @@ warp-speed method of Giacomini, Politis and White, 2013).
 
 Panel r of every process is finished before panel r + 1 begins, and a stopped run continues where
 it was, so results are balanced over processes at any time. Rows go to results/raw/processes.
+
+With --hours no panel is begun that is not expected to end in time. --first starts at a later panel
+number, so that a second computer adds panels and repeats none, since the random numbers of a panel
+depend only on its process and its number. Such a run ends by packing its rows into one zip file.
 """
 
 import argparse
@@ -19,7 +24,8 @@ import os
 import platform
 import subprocess
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+import zipfile
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from pathlib import Path
 
 for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -108,7 +114,8 @@ def manifest(args: argparse.Namespace) -> dict:
         return done.stdout.strip()
 
     return {
-        "command": f"python scripts/process_study.py --panels {args.panels}"
+        "command": f"python scripts/process_study.py --first {args.first} --panels {args.panels}"
+        + (f" --hours {args.hours}" if args.hours else "")
         + (f" --process {args.process}" if args.process else ""),
         "commit": git("rev-parse", "HEAD"),
         "uncommitted_changes": bool(git("status", "--porcelain", "--untracked-files=no")),
@@ -121,9 +128,33 @@ def manifest(args: argparse.Namespace) -> dict:
     }
 
 
+def stay_awake() -> None:
+    """Ask Windows not to sleep while this program runs. It has no effect elsewhere."""
+    if platform.system() == "Windows":
+        import ctypes
+
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+
+
+def pack(names: list[str], first: int) -> Path:
+    """The rows from panel ``first`` on and the manifest, in one file."""
+    out = Path(f"process_rows_from_{first}.zip")
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as target:
+        for name in names:
+            path = FOLDER / f"{name}.jsonl"
+            lines = path.read_text().splitlines() if path.exists() else []
+            kept = [line for line in lines if json.loads(line)["rep"] >= first]
+            target.writestr(path.name, "".join(line + "\n" for line in kept))
+        target.write(FOLDER / "manifest.jsonl", "manifest.jsonl")
+    return out
+
+
 def main() -> None:
+    began = time.monotonic()
     parser = argparse.ArgumentParser()
     parser.add_argument("--panels", type=int, default=200, help="panels per process")
+    parser.add_argument("--first", type=int, default=0, help="number of the first panel")
+    parser.add_argument("--hours", type=float, help="stop after this many hours on the clock")
     parser.add_argument("--process", choices=PROCESSES)
     parser.add_argument("--workers", type=int, default=os.cpu_count())
     args = parser.parse_args()
@@ -132,20 +163,33 @@ def main() -> None:
         out.write(json.dumps(manifest(args)) + "\n")
     names = [args.process] if args.process else list(PROCESSES)
     done = {name: finished(name) for name in names}
-    todo = [(n, r) for r in range(args.panels) for n in names if r not in done[n]]
+    numbers = range(args.first, args.first + args.panels)
+    todo = [(n, r) for r in numbers for n in names if r not in done[n]]
     signal_doc()  # fetched once here, before the workers all ask for it
-    print(f"{len(todo)} panels to run on {args.workers} workers", flush=True)
+    stay_awake()
+    limit = began + 3600.0 * args.hours if args.hours else float("inf")
+    total, count, longest = len(todo), 0, 60.0
+    print(f"{total} panels at most, {args.workers} workers", flush=True)
+    todo.reverse()
     with ProcessPoolExecutor(args.workers) as pool:
-        jobs = [pool.submit(attempt, *item) for item in todo]
-        for k, job in enumerate(as_completed(jobs), 1):
-            row = job.result()
-            with (FOLDER / f"{row['process']}.jsonl").open("a") as out:
-                out.write(json.dumps(row, default=float) + "\n")
-            print(
-                f"{k}/{len(todo)} {row['process']} {row['rep']} {row.get('seconds')}"
-                f" {row.get('failure', '')}",
-                flush=True,
-            )
+        running = {pool.submit(attempt, *todo.pop()) for _ in range(min(args.workers, len(todo)))}
+        while running:
+            ended, running = wait(running, return_when=FIRST_COMPLETED)
+            for job in ended:
+                row, count = job.result(), count + 1
+                longest = max(longest, row.get("seconds", 0.0))
+                with (FOLDER / f"{row['process']}.jsonl").open("a") as out:
+                    out.write(json.dumps(row, default=float) + "\n")
+                left = f", {(limit - time.monotonic()) / 60:.0f} min left" if args.hours else ""
+                print(
+                    f"{count}/{total} {row['process']} {row['rep']} {row.get('seconds')}"
+                    f" {row.get('failure', '')}{left}",
+                    flush=True,
+                )
+                if todo and time.monotonic() + longest < limit:
+                    running.add(pool.submit(attempt, *todo.pop()))
+    if args.first or args.hours:
+        print(f"finished: {count} panels, packed in {pack(names, args.first).resolve()}")
 
 
 if __name__ == "__main__":
