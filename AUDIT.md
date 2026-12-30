@@ -167,7 +167,7 @@ The order puts first what could overturn a later result. A phase is closed when 
 | 6 | Data: release pinned by digest, transformations, missing-month report, no redistribution | 3 | code tested on made-up files, real file not read yet |
 | 7 | The six simpler rules, each checked against a closed form or a second implementation | 3 | done |
 | 8 | Development study on 1990 to 2009, validation on 2010 to 2014, freeze | 4 | |
-| 9 | Continuous integration, pinned environment, one command per table | 4 | |
+| 9 | Continuous integration, pinned environment, one command per table | 4 | type checks and test coverage run on every push, versions in `requirements.lock`, commands in `Makefile` |
 | 10 | Holdout, once, and the article | 5 | |
 
 Phase 4 comes before any real return is read. The holdout from January 2015 stays closed until the preregistration is frozen.

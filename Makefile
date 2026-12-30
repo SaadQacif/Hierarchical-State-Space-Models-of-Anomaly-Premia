@@ -1,0 +1,45 @@
+# One target per stored result. The long ones resume where they stopped.
+export PYTHONPATH := src
+export OMP_NUM_THREADS := 1
+PY := python
+WORKERS ?= 4
+
+.PHONY: check test identification covariance numerics inference processes paper data development validation
+
+check:
+	ruff check . && ruff format --check . && mypy
+
+test:
+	$(PY) -m pytest -q --cov --cov-report=term-missing
+
+identification:
+	$(PY) scripts/identification_study.py
+
+covariance:
+	$(PY) scripts/covariance_study.py
+
+numerics:
+	$(PY) scripts/numerics_study.py
+
+inference:
+	$(PY) scripts/inference_study.py
+	$(PY) scripts/inference_report.py
+
+processes:
+	$(PY) scripts/process_study.py --panels 200 --workers $(WORKERS)
+	$(PY) scripts/process_report.py
+
+paper:
+	$(PY) scripts/paper_tables.py
+	cd paper && latexmk -pdf -interaction=nonstopmode main.tex
+
+data:
+	$(PY) scripts/prepare_data.py
+
+development: data
+	$(PY) scripts/run_study.py development
+	$(PY) scripts/run_ablations.py development --workers $(WORKERS)
+
+validation:
+	$(PY) scripts/run_study.py validation
+	$(PY) scripts/run_ablations.py validation --workers $(WORKERS)

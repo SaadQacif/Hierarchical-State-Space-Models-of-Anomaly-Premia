@@ -59,8 +59,8 @@ def after_breaks(hyper: Hyper, known: Panel, noise: np.ndarray) -> np.ndarray:
     everyone = np.arange(known.n)
     stage = np.full(known.n, POST_PUBLICATION)
     dates = range(SHORTEST, len(past) - SHORTEST + 1)
-    log_prior = {None: np.log(NO_BREAK)}
-    log_prior |= {k: np.log((1.0 - NO_BREAK) / len(dates)) for k in dates}
+    log_prior: dict[int | None, float] = {None: float(np.log(NO_BREAK))}
+    log_prior |= {k: float(np.log((1.0 - NO_BREAK) / len(dates))) for k in dates}
     weight, forecast = [], []
     for date, prior in log_prior.items():
         filt = Filter(hyper.static(), known.cluster, noise)

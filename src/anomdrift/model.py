@@ -198,6 +198,8 @@ def within_block_constant(data: list[Block], noise: np.ndarray) -> float:
         p, n = block.present.size, block.months
         if p == 0:
             continue
+        if block.scatter is None:
+            raise ValueError("the block was built without the deviations from its average")
         chol = np.linalg.cholesky(noise[np.ix_(block.present, block.present)])
         z = solve_triangular(chol, block.scatter.T, lower=True)
         total -= 0.5 * (

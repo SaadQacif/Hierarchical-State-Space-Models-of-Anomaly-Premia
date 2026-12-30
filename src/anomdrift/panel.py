@@ -27,7 +27,7 @@ class Panel:
     sample_end: np.ndarray
     published: np.ndarray
     cluster: np.ndarray
-    weight: np.ndarray | None = None
+    weight: np.ndarray = None  # type: ignore[assignment]  # ones if not given
 
     def __post_init__(self) -> None:
         months, n = self.y.shape

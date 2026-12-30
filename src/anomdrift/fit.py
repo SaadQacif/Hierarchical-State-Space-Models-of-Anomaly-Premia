@@ -139,11 +139,11 @@ class _Problem:
             rate = x[-1] * GAMMA_UNIT
             value, slope = self.evaluate(x[:-1], rate)
             if rate == 0.0:  # the static form does not know the derivative in gamma
-                slope = value_and_gradient(self.hyper(x[:-1], 0.0), self.years, self.cluster)[1]
+                part = value_and_gradient(self.hyper(x[:-1], 0.0), self.years, self.cluster)[1]
                 if self.variant.common == "tied":
-                    slope["v_cluster"] += slope["v_common"]
-                head = np.array([slope[name] for name in self.names]) * self.unit
-                slope = np.append(head, slope["gamma"] * GAMMA_UNIT)
+                    part["v_cluster"] += part["v_common"]
+                head = np.array([part[name] for name in self.names]) * self.unit
+                slope = np.append(head, part["gamma"] * GAMMA_UNIT)
             return -value, -slope
 
         bounds = self.bounds + ([(0.0, GAMMA_MAX / GAMMA_UNIT)] if gamma is None else [])
