@@ -5,8 +5,8 @@
     python scripts/run_study.py holdout
 
 Development chooses the half-life of the discounted rule. The later periods read it from
-results/development.json. The holdout needs the freeze and is refused if its result exists, so
-that it is run once.
+results/development.json. They are refused if their result exists, since each is run once, and
+the holdout needs the freeze.
 """
 
 import argparse
@@ -24,8 +24,8 @@ def main() -> None:
     period = parser.parse_args().period
     first, last = PERIODS[period]
     out = Path(f"results/{period}.json")
-    if period == "holdout" and out.exists():
-        raise SystemExit("the holdout has been run, and it is run once")
+    if period != "development" and out.exists():
+        raise SystemExit(f"the {period} has been run, and it is run once")
     table = signal_doc()
     panel = build(read_returns(fetch(), last), table, last).panel
     record: dict = {"period": [first, last]}

@@ -151,7 +151,7 @@ Evidence: `tests/test_processes.py` checks that null panels keep dates, gaps and
 
 ## Checks at the time of writing
 
-All 152 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and 360 full panels were all run on the present code for the parts they use, and their tables are in `results`.
+All 180 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and 360 full panels were all run on the present code for the parts they use, and their tables are in `results`.
 
 ## Work plan
 
@@ -163,9 +163,9 @@ The order puts first what could overturn a later result. A phase is closed when 
 | 2 | Inference: exact sets, choice of test, error control | 1 | done |
 | 3 | Missing data, eligibility, validation, numerics | 1 | done |
 | 4 | Simulation: 200 panels for each of seventeen processes on the 212 anomalies, H4 with its simulated null, hyperparameters estimated again each January | 2 | running |
-| 5 | Literature: position against work since 2024, claims of novelty checked one by one | 3 | |
-| 6 | Data: release pinned by digest, transformations, missing-month report, no redistribution | 3 | |
-| 7 | The six simpler rules, each checked against a closed form or a second implementation | 3 | |
+| 5 | Literature: position against work since 2024, claims of novelty checked one by one | 3 | first version in `docs/literature.md` |
+| 6 | Data: release pinned by digest, transformations, missing-month report, no redistribution | 3 | code tested on made-up files, real file not read yet |
+| 7 | The six simpler rules, each checked against a closed form or a second implementation | 3 | done |
 | 8 | Development study on 1990 to 2009, validation on 2010 to 2014, freeze | 4 | |
 | 9 | Continuous integration, pinned environment, one command per table | 4 | |
 | 10 | Holdout, once, and the article | 5 | |
