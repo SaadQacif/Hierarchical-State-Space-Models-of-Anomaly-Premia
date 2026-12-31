@@ -73,7 +73,8 @@ def inference() -> None:
 def processes() -> None:
     record = load("processes")
     tests, scores = [], []
-    for name, r in record.items():
+    for name in PROCESSES:
+        r = record[name]
         label = SHORT.get(name, PROCESSES[name].note)
         cells = [f"{r['slope']:.2f} ({r['slope_se']:.2f})"]
         cells += [f"{100 * r[k][0]:.0f} ({100 * r[k][1]:.0f})" for k in ("h1", "h2", "covers")]
@@ -92,7 +93,7 @@ def processes() -> None:
                 f"{r['drift_distance'][0]:.2f}",
             ]
         )
-    panels = {r["panels"] for r in record.values()}
+    panels = {record[name]["panels"] for name in PROCESSES}
     count = f"{panels.pop()} panels per process, Monte Carlo standard errors in parentheses."
     head = ["Process", "Slope", "H1", "H2", "Coverage", "Bounded", "H4"]
     table(

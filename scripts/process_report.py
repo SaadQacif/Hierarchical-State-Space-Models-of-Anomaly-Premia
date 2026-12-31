@@ -9,10 +9,14 @@ from pathlib import Path
 
 import numpy as np
 
-from anomdrift.inference import group_inference, group_test
-from anomdrift.processes import PROCESSES
+from anomdrift.inference import bootstrap_inference, group_inference, group_test, resampling_weights
+from anomdrift.metadata import signal_doc
+from anomdrift.model import Hyper, prior_covariance
+from anomdrift.processes import ACROSS, PROCESSES, SD_COMMON, SD_OWN, WITHIN
+from anomdrift.simulate import Design, block_noise
+from anomdrift.theory import expected_gain, modes
 
-TAIL = 0.025
+TAIL, BLOCK, DRAWS, SEED = 0.025, 6, 1999, 20150101
 GROUP = np.repeat(np.arange(2015, 2026), 12)
 INSIDE_MODEL = (
     "constant",
@@ -71,6 +75,27 @@ def truth(name: str) -> dict[str, float]:
     }
 
 
+# Expected returns are constant and the static forecast is right given its parameters.
+DRIFTLESS = ("constant", "common_shocks", "own_tails", "correlation", "volatility", "missing")
+
+
+def second_opinions(rows: list[dict], resampling) -> dict[str, np.ndarray]:
+    """H1 by the moving-block bootstrap and by the version that weights calm months more."""
+    out: dict[str, list] = {"h1_bootstrap": [], "h1_weighted": []}
+    for r in rows:
+        x = np.multiply(r["drift_cross"], r["drift_count"])
+        y = np.multiply(r["drift_square"], r["drift_count"])
+        weight = np.array(r["drift_weight"])
+        moves = y.sum() >= 1e-8
+        out["h1_bootstrap"].append(
+            moves and bootstrap_inference(x, y, resampling).above_zero < TAIL
+        )
+        out["h1_weighted"].append(
+            moves and group_inference(x * weight, y * weight, GROUP).above_zero < TAIL
+        )
+    return {key: np.array(value) for key, value in out.items()}
+
+
 def summarise(name: str, rows: list[dict], rng: np.random.Generator) -> dict:
     good = [r for r in rows if "failure" not in r]
     out: dict = {"panels": len(rows), "failures": len(rows) - len(good)}
@@ -117,8 +142,39 @@ def summarise(name: str, rows: list[dict], rng: np.random.Generator) -> dict:
     for rule in ("static", "drift"):
         for field in ("inside", "distance", "squared_error"):
             out[f"{rule}_{field}"] = np.array([np.mean(r[f"{rule}_{field}"]) for r in good])
+    resampling = resampling_weights(GROUP.size, "moving", BLOCK, DRAWS, np.random.default_rng(SEED))
+    out |= second_opinions(good, resampling)
+    out["lr"], out["null_lr"] = lr, null
     out["seconds"] = float(np.mean([r["seconds"] for r in good]))
     return out
+
+
+def pooled(found: dict[str, dict]) -> dict:
+    """Rejection rates over all panels of the driftless processes together."""
+    out = {}
+    for key in ("h1", "h2", "h1_bootstrap", "h1_weighted", "joint_supported"):
+        out[key] = np.concatenate([found[n][key] for n in DRIFTLESS])
+    for label, level in (("h4_05", 0.05), ("h4", TAIL)):
+        out[label] = np.concatenate(
+            [found[n]["lr"] > np.quantile(found[n]["null_lr"], 1 - level) for n in DRIFTLESS]
+        )
+    # What a null distribution with Gaussian noise of constant size would have done.
+    critical = np.quantile(found["constant"]["lr"], 0.95)
+    for n in ("common_shocks", "own_tails", "volatility"):
+        out[f"gaussian_critical_{n}"] = found[n]["lr"] > critical
+    return out
+
+
+def value_of_drift() -> list[str]:
+    """Expected gains in a balanced panel with known hyperparameters (Proposition 6)."""
+    design = Design.from_metadata(signal_doc())
+    v = prior_covariance(Hyper(SD_COMMON**2, SD_COMMON**2, SD_OWN**2), design.cluster)
+    signal = modes(v, block_noise(design.cluster, WITHIN, ACROSS))
+    lines = []
+    for h in (200, 100, 50, 20, 10, 7, 3, 1):
+        gains = [expected_gain(signal, np.log(2) / h, 40, x) / design.n for x in (1.0, 0.42)]
+        lines.append(f"| {h} | {1e3 * gains[0]:.2f} | {1e3 * gains[1]:.2f} |")
+    return lines
 
 
 PANEL_COLUMNS = (
@@ -231,12 +287,40 @@ def main() -> None:
         "|---|---|---|---|---|---|---|---|",
         *estimates,
         "",
+        "### Secondary versions of the test of H1, one-sided 0.025",
+        "",
+        "| Process | Yearly t | Moving-block bootstrap, 6 months | Calm months weighted more |",
+        "|---|---|---|---|",
+        *(
+            f"| {PROCESSES[n].note} | {share(s['h1'])} | {share(s['h1_bootstrap'])} "
+            f"| {share(s['h1_weighted'])} |"
+            for n, s in found.items()
+        ),
+        "",
+        "### Driftless processes together",
+        "",
+        "Constant returns, turbulent months, heavy tails, switching correlation, persistent "
+        "volatility and months missing at random. The last three rows give the share of panels "
+        "above the 95th percentile of the likelihood ratio under Gaussian noise.",
+        "",
+        "| Rate | Share |",
+        "|---|---|",
+        *(f"| {key.replace('_', ' ')} | {share(x)} |" for key, x in pooled(found).items()),
+        "",
+        "### Expected gain of tracking drift, joint score x1000, hyperparameters known",
+        "",
+        "| Half-life, years | Loading 1 | Loading 0.42 |",
+        "|---|---|---|",
+        *value_of_drift(),
+        "",
     ]
     lines = [line for name, s in found.items() for line in panel_lines(name, rows[name], s)]
     header = "process,panel," + ",".join(PANEL_COLUMNS)
     Path("results/processes_panels.csv").write_text("\n".join([header, *lines]) + "\n")
     Path("results/processes.md").write_text("\n".join(text))
-    Path("results/processes.json").write_text(json.dumps(plain(found), indent=1) + "\n")
+    Path("results/processes.json").write_text(
+        json.dumps(plain(found | {"driftless": pooled(found)}), indent=1) + "\n"
+    )
     print("\n".join(text))
 
 
