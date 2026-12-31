@@ -2,7 +2,7 @@
 
 This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. No real return has been used for anything reported here.
 
-Last updated on 28 December 2026, during the fourth phase of the work plan at the end.
+Last updated on 31 December 2026, at the end of the fourth phase of the work plan below.
 
 ## Summary
 
@@ -17,17 +17,17 @@ Last updated on 28 December 2026, during the fourth phase of the work plan at th
 | 7 | Non-finite hyperparameters and invalid weights accepted | medium | corrected |
 | 8 | Fourth-power law for the information stated without its conditions | medium | corrected |
 | 9 | Market-wide variance described as unidentified | medium | corrected |
-| 10 | Haircuts open to a reading as selection or as causal effects | medium | corrected in the text, simulation running |
+| 10 | Haircuts open to a reading as selection or as causal effects | medium | corrected in the text, effect measured |
 | 11 | Plug-in criterion described as an exact likelihood | medium | corrected |
 | 12 | Static model not guaranteed to be nested in the numerical optimum | medium | corrected |
 | 13 | No control of error across the four hypotheses | medium | corrected |
 | 14 | No independent check of the filter at full size | low | corrected |
 | 15 | Validity of the test under adaptive forecasts | medium | open, supported by simulation |
 | 16 | A search that starts at an optimum reported as not converged | low | corrected |
-| 17 | Too few synthetic panels to certify size, and none from a wrong model | medium | study written, running |
+| 17 | Too few synthetic panels to certify size, and none from a wrong model | medium | corrected |
 | 18 | Hyperparameters not estimated again each January in the simulations | medium | corrected |
 | 19 | Gradient of the criterion by finite differences | low | corrected |
-| 20 | Test of H4 specified and not implemented | medium | corrected, size being measured |
+| 20 | Test of H4 specified and not implemented | medium | corrected, size measured |
 
 ## Findings
 
@@ -95,7 +95,9 @@ Evidence: `test_the_common_variance_cannot_be_learned_without_drift`.
 
 ### 10. Meaning of the haircuts
 
-Section 7 of the notes states that the two haircuts are average proportional declines, derives the selection bias of a published mean under a $`t`$ hurdle, and shows that it depends strongly on the true mean, so a common haircut is not a selection model. Proposition 11 shows when a haircut can be told from a market-wide movement. The study of finding 17 has a process in which anomalies enter only if their $`t`$ statistic exceeds 1.96 and nothing decays, which will show what the two haircuts and the drift rate become under pure selection.
+Section 7 of the notes states that the two haircuts are average proportional declines, derives the selection bias of a published mean under a $`t`$ hurdle, and shows that it depends strongly on the true mean, so a common haircut is not a selection model. Proposition 11 shows when a haircut can be told from a market-wide movement. The study of finding 17 has a process in which anomalies enter only if their $`t`$ statistic exceeds 1.96 and nothing decays. The estimated haircuts average 0.11 and 0.09 there, so selection alone accounts for a small part of declines of 0.26 and 0.58.
+
+With publication granted only above a $`t`$ statistic of 1.96, H1 is supported in 1 percent of 139 synthetic panels and H4 rejects in 3 percent, so selection of this kind does not pass for drift.
 
 Evidence: `test_selection_does_not_act_as_a_common_haircut`.
 
@@ -121,7 +123,7 @@ Evidence: `test_likelihood_equals_the_dense_gaussian_density`, `test_three_imple
 
 ### 15. Validity under adaptive forecasts
 
-No theorem found so far covers forecasts that learn from an expanding sample with 132 evaluation months. Giacomini and White (2006) need a limited window. The test's validity here is a conjecture supported by the simulations of finding 2, in which hyperparameters are fixed, and by the full study in `docs/simulation_study.md`, in which they are estimated at the start.
+No theorem found so far covers forecasts that learn from an expanding sample with 132 evaluation months. Giacomini and White (2006) need a limited window. The test's validity here is a conjecture supported by the simulations of finding 2, in which hyperparameters are fixed, and by the full study in `docs/simulation_study.md`, in which they are estimated again every January. There H1 is supported in 1.3 percent of 900 panels without drift, and the 95 percent sets hold the population slope in 95.9 percent of the panels over all processes. With half-lives of 20 and 7 years they hold it in 91.3 percent, so an interval that excludes one half by a small margin will be described as borderline.
 
 ### 16. Convergence flag
 
@@ -131,11 +133,15 @@ Evidence: `test_drifting_optimum_is_never_below_the_static_one` requires converg
 
 ### 17. Reach of the simulation study
 
-The study with estimated hyperparameters has 40 to 80 panels per cell. That orders the cells but gives a standard error of up to 0.08 for a rate, so the size of H1 at the 2.5 percent level is certified only by the larger study with known hyperparameters (finding 2). All panels follow the fitted model apart from the tails of the noise. Both limits are the subject of `scripts/process_study.py`. It runs the planned procedure from start to finish on seventeen processes: constant, slowly and rapidly drifting expected returns, breaks, a switching common premium, turbulent and persistent volatility, heavy tails by anomaly, switching correlations, months missing at random and missing because they were bad, publication selection, a decline that is gradual, weak dispersion and mixed drift rates. With 200 panels for each, a rejection rate of 0.025 has a standard error of 0.011 in one process and of 0.004 over the eight processes in which expected returns are constant and the static model is right or nearly so. That separates a test at its nominal level from one that rejects twice as often. Failed panels are recorded and counted.
+`scripts/process_study.py` runs the planned procedure from start to finish on seventeen processes with 150 panels each, ten of which violate the model. A rate of 2.5 percent has a standard error of 1.3 percentage points in one process and of 0.5 over the six processes without drift. All fits converged. In 12 panels with publication by a hurdle no market was found in which every anomaly could be published. They are counted and enter no rate.
+
+H1 is supported in 1.3 percent of the driftless panels for a nominal 2.5. A break, a switching premium and a decline that is gradual lead the test of H4 to reject, the last without any movement of the deviations it is meant to detect. The preregistration therefore limits what a rejection of H4 will be taken to mean. Remaining: the processes are chosen by hand, and power has to be computed again with the noise structure of the development data.
+
+Evidence: `docs/simulation_study.md`, `results/processes.md`, `results/processes_panels.csv`.
 
 ### 18. Yearly refits
 
-The empirical procedure estimates noise and hyperparameters again each January, while the first simulation study kept the values of 2015. `scripts/process_study.py` uses the same function for scoring as the empirical study will, with refits every January.
+The empirical procedure estimates noise and hyperparameters again each January. The simulation study does the same, and it scores forecasts with the function that the empirical study uses.
 
 ### 19. Exact gradient
 
@@ -145,13 +151,13 @@ Evidence: `tests/test_criterion.py` compares the compressed criterion with the d
 
 ### 20. Null distribution for H4
 
-`anomdrift.drift_test` draws null panels from the fitted static model and residual months, as described in Section 8 of `docs/theory.md`, and refits both models on each. While it was built, one error showed up and was removed. Residual months were drawn with replacement, and a year that received the same month twice looked as if it had a month without noise, which produced likelihood ratios in the thousands. No year now receives a month twice.
+`anomdrift.drift_test` draws null panels from the fitted static model and residual months, as described in Section 8 of `docs/theory.md`, and refits both models on each. While it was built, one error showed up and was removed. Residual months were drawn with replacement, and a year that received the same month twice looked as if it had a month without noise, which produced likelihood ratios in the thousands. No year now receives a month twice. Over the six processes without drift the test rejects in 3.0 percent of the panels at the planned level of 2.5 percent.
 
 Evidence: `tests/test_processes.py` checks that null panels keep dates, gaps and variances, that completed months have the estimated covariance, and that strong drift is found.
 
 ## Checks at the time of writing
 
-All 191 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and 360 full panels were all run on the present code for the parts they use, and their tables are in `results`.
+All 191 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and the process study were all run on the present code for the parts they use, and their tables are in `results`.
 
 ## Work plan
 
@@ -162,7 +168,7 @@ The order puts first what could overturn a later result. A phase is closed when 
 | 1 | Mathematics: slope, information, identification, criterion | 1 | done |
 | 2 | Inference: exact sets, choice of test, error control | 1 | done |
 | 3 | Missing data, eligibility, validation, numerics | 1 | done |
-| 4 | Simulation: 200 panels for each of seventeen processes on the 212 anomalies, H4 with its simulated null, hyperparameters estimated again each January | 2 | running |
+| 4 | Simulation: 150 panels for each of seventeen processes on the 212 anomalies, H4 with its simulated null, hyperparameters estimated again each January | 2 | done |
 | 5 | Literature: position against work since 2024, claims of novelty checked one by one | 3 | first version in `docs/literature.md` |
 | 6 | Data: release pinned by digest, transformations, missing-month report, no redistribution | 3 | code tested on made-up files, real file not read yet |
 | 7 | The six simpler rules, each checked against a closed form or a second implementation | 3 | done |

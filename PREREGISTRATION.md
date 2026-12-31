@@ -1,6 +1,6 @@
 # Preregistration
 
-Version 0.3, 30 December 2026. Draft, not frozen. No return of any anomaly has been downloaded or fitted. The figures in Section 7 come from synthetic panels.
+Version 0.4, 31 December 2026. Draft, not frozen. No return of any anomaly has been downloaded or fitted. The figures in Section 7 come from synthetic panels.
 
 ## 1. Question
 
@@ -66,24 +66,30 @@ Each outcome has a reading fixed in advance. If H1 is supported, the revisions t
 
 For a given $`\beta_0`$ the monthly terms $`x_t = a_t - \beta_0 b_t`$ are averaged within each of the eleven calendar years, and a $`t`$ test with ten degrees of freedom is applied to the eleven averages (Ibragimov and Müller, 2010). H1 uses $`\beta_0 = 0`$ and H2 uses $`\beta_0 = \tfrac12`$, each one-sided at 0.025. The decisions come from these two tests and not from the shape of an interval. The 95 percent confidence set for $`\beta`$ collects the values that the two-sided test does not reject. It is the solution of a quadratic inequality and may be an interval, the whole line or the line without an open interval (Proposition 9 of the theory notes).
 
-The test leaves dependence inside a year unrestricted and allows years to differ in variance. It assumes that yearly averages are close to independent and Gaussian, which is not proved for forecasts that learn from an expanding sample. Its size was therefore measured against nine bootstrap variants in nine processes, and it was the closest to nominal in each, with one-sided rates between 0.022 and 0.039 for a nominal 0.025 (`docs/inference_study.md`). The highest rates occur when volatility is persistent, which real returns are, so a $`p`$-value just below 0.025 will be described as borderline.
+The test leaves dependence inside a year unrestricted and allows years to differ in variance. It assumes that yearly averages are close to independent and Gaussian, which is not proved for forecasts that learn from an expanding sample. Its size was therefore measured against nine bootstrap variants in nine processes, and it was the closest to nominal in each, with one-sided rates between 0.022 and 0.039 for a nominal 0.025 (`docs/inference_study.md`). The highest rates occur when volatility is persistent, which real returns are, so a $`p`$-value just below 0.025 will be described as borderline. In the study with yearly estimation the 95 percent sets held the population slope in 91 percent of the panels with half-lives of 20 and 7 years, so a set that excludes one half by a small margin will be described in the same way.
 
 A moving-block bootstrap of the same moments, with blocks of 6 months, 9,999 draws and seed 20150101, is reported beside the test. So is a version of the slope that weights each month by its realised calmness. That version needs symmetric noise to be valid, which the primary one does not. Neither changes a decision. Months, not anomaly-months, are the unit throughout, since anomalies move together.
 
 ## 7. Power
 
-Power was measured on synthetic panels with the start dates, sample ends, publication years and categories of the 212 anomalies, a mean monthly Sharpe ratio of 0.15 in the original sample, standard deviations of 0.05 between categories and 0.07 between anomalies, and haircuts of 26 and 58 percent. These values were set by hand to be plausible and were not fitted to anything. Each panel was estimated on what is known in January 2015 and scored month by month to December 2025. Details and intervals are in `docs/simulation_study.md`.
+Power was measured on synthetic panels with the start dates, sample ends, publication years and categories of the 212 anomalies, a mean monthly Sharpe ratio of 0.15 in the original sample, standard deviations of 0.05 between categories and 0.07 between anomalies, and haircuts of 26 and 58 percent. These values were set by hand to be plausible and were not fitted to anything. Noise and hyperparameters were estimated again on the first of January of each year from 2015 to 2025, as they will be on the real panel. There are 150 panels per process, so the standard error of an entry is at most 0.04. Details, intervals and all seventeen processes are in `docs/simulation_study.md`.
 
-| Half-life of deviations | Noise | Panels | H1 supported | H2 supported |
-|---|---|---|---|---|
-| no drift | three kinds | 160 | 0.02 | 0.01 |
-| 50 years | Gaussian | 40 | 0.33 | 0.12 |
-| 20 years | Gaussian | 40 | 0.62 | 0.17 |
-| 7 years | Gaussian | 40 | 0.75 | 0.33 |
-| 20 years | turbulent months | 40 | 0.68 | 0.20 |
-| 20 years | heavy tails by anomaly | 40 | 0.50 | 0.17 |
+| Process | H1 supported | H2 supported | H4 rejects |
+|---|---|---|---|
+| six processes without drift, together | 0.013 | 0.011 | 0.030 |
+| half-life of 50 years | 0.35 | 0.11 | 0.87 |
+| half-life of 20 years | 0.63 | 0.16 | 1.00 |
+| half-life of 7 years | 0.65 | 0.21 | 1.00 |
+| persistent volatility, half-life 20 | 0.88 | 0.40 | 1.00 |
+| half never drift, the rest at 20 or 5 years | 0.25 | 0.04 | 0.96 |
+| little dispersion, half-life 20 | 0.11 | 0.07 | 0.23 |
+| one break for 40 percent of series | 0.21 | 0.08 | 0.42 |
+| common premium switches between two levels | 0.07 | 0.01 | 0.53 |
+| decline spread over ten years | 0.07 | 0.03 | 0.20 |
+| worst months unreported | 0.05 | 0.01 | 0.07 |
+| published because t exceeds 1.96 | 0.01 | 0.01 | 0.03 |
 
-The holdout can detect drift with a half-life of about twenty years or less in one half to three quarters of cases, and it will usually fail to show that using the drift lowers the error, even when it does. The reason is the haircut. An anomaly that keeps 42 percent of its expected return keeps 18 percent of the variance that a forecaster could track. This is known before the data are seen and is the reason for the order of H1 and H2 and for the third reading in Section 5. With 40 panels per row the standard error of an entry is up to 0.08. The table will be recomputed with more panels, yearly refits and wrong models before this document is frozen.
+The holdout can detect drift with a half-life of about twenty years or less in roughly 63 percent of cases, and it will usually fail to show that using the drift lowers the error, even when it does. The reason is the haircut. An anomaly that keeps 42 percent of its expected return keeps 18 percent of the variance that a forecaster could track. This is known before the data are seen and is the reason for the order of H1 and H2 and for the third reading in Section 5. H4 is much more powerful, and the last rows show that it also rejects when the decline after publication is gradual, so a rejection of H4 alone will not be described as drift outside the model.
 
 ## 8. Secondary analyses
 
@@ -99,7 +105,7 @@ All hypotheses, whatever their sign. Every departure from this document, with it
 
 ## 10. Before this document can be frozen
 
-The simulation study of the whole procedure on seventeen processes has to be complete and its table has to replace the one in Section 7. The data pipeline has to read the real file and its report of missing months has to be examined through 2014. The half-life of the discounted rule has to be chosen, and the noise model has to be checked against development data, since the power figures assume a correlation structure that was set by hand. The validation period has to be run once.
+The data pipeline has to read the real file and its report of missing months has to be examined through 2014. The half-life of the discounted rule has to be chosen, and the noise model has to be checked against development data, since the power figures assume a correlation structure that was set by hand. The validation period has to be run once.
 
 ## References
 

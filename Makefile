@@ -4,7 +4,7 @@ export OMP_NUM_THREADS := 1
 PY := python
 WORKERS ?= 4
 
-.PHONY: check test identification covariance numerics inference processes paper data development validation
+.PHONY: check test identification covariance numerics inference processes data development validation
 
 check:
 	ruff check . && ruff format --check . && mypy
@@ -28,10 +28,6 @@ inference:
 processes:
 	$(PY) scripts/process_study.py --panels 200 --workers $(WORKERS)
 	$(PY) scripts/process_report.py
-
-paper:
-	$(PY) scripts/paper_tables.py
-	cd paper && latexmk -pdf -interaction=nonstopmode main.tex
 
 data:
 	$(PY) scripts/prepare_data.py
