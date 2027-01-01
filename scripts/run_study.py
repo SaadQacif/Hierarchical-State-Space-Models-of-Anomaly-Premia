@@ -7,8 +7,9 @@
 Development chooses the half-life of the discounted rule. The later periods read it from
 results/development.json. They are refused if their result exists, since each is run once.
 
-The holdout needs the freeze. FREEZE.json names the digest of the preregistration, of the returns
-and of the package source, and every one of them has to match a clean working tree. Each start is
+The holdout needs the freeze. FREEZE.json names the digest of the preregistration, of the returns,
+of the package source, of the locked versions and of the development result, and every one of them
+has to match a clean working tree. Each start is
 written to results/holdout_log.jsonl before the returns are read, and so is its end, whether it is
 a result or an error, so no attempt can go unrecorded.
 """
@@ -25,7 +26,16 @@ from pathlib import Path
 
 import pandas as pd
 
-from anomdrift.data import DIGESTS, FILE, FREEZE, build, fetch, holdout_is_open, read_returns
+from anomdrift.data import (
+    DIGESTS,
+    FILE,
+    FREEZE,
+    build,
+    digest,
+    fetch,
+    holdout_is_open,
+    read_returns,
+)
 from anomdrift.metadata import signal_doc
 from anomdrift.study import PERIODS, choose_half_life, evaluate, summary
 
@@ -59,6 +69,12 @@ def check_freeze(found: dict) -> None:
     for name in ("source", "data_sha256"):
         if frozen[name] != found[name]:
             raise SystemExit(f"{name} is not the one that was frozen")
+    for name, path in (
+        ("requirements_lock_sha256", "requirements.lock"),
+        ("development_result_sha256", "results/development.json"),
+    ):
+        if frozen[name] != digest(Path(path)):
+            raise SystemExit(f"{path} is not the one that was frozen")
 
 
 def log(event: dict) -> None:
