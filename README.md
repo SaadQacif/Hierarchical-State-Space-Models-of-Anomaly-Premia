@@ -35,4 +35,4 @@ Anomaly returns come from [Open Source Asset Pricing](https://www.openassetprici
 
 Results concern portfolio returns before trading costs and are not evidence of a tradable profit.
 
-The code is released under the MIT licence.
+The code and the documents of this repository are released under the [Apache License 2.0](LICENSE). A copy or a modified version has to keep the copyright notice and the [NOTICE](NOTICE) file, and has to state what was changed. The returns keep the terms of their providers.
