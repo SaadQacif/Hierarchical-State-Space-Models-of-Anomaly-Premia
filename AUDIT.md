@@ -1,8 +1,8 @@
 # Technical audit
 
-This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. Findings 1 to 20 rest on synthetic panels. Findings 21 to 23 come from returns up to December 2009. No return from 2015 on has been read.
+This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. Findings 1 to 20 rest on synthetic panels. Findings 21 to 23 come from returns up to December 2009, and the validation period, 2010 to 2014, has since been run once without a change to the specification. No return from 2015 on has been read.
 
-Last updated on 1 January 2027, at the end of the development study.
+Last updated on 1 January 2027, after the validation run.
 
 ## Summary
 
@@ -168,7 +168,9 @@ Evidence: `test_compression_is_exact_for_any_pattern_of_missing_months` and `tes
 
 The correlations of published anomalies range from $`-0.88`$ to 0.99. The differences between near duplicates have little variance, the sample correlation understates it, and the joint forecasts are then too sure of themselves. A share of every variance is now assigned to the anomaly itself and chosen by cross-validation on past years. On forecasts for 1990 to 2009 the squared distance of the returns from their forecast, in units of the predictive covariance and divided by its dimension, is 0.93 with a target of 1, and 89.9 percent of the returns lie in their 90 percent intervals. Without the share the distance is 1.83 and the estimated rate of drift is about ten times as high.
 
-Evidence: `test_the_specific_share_grows_when_correlations_move`, `results/development.json`. Remaining: the distance is above one in turbulent years and below one in calm ones, because the size of a coming month is taken to be average. This affects the densities and not the primary test, which compares whole years.
+The validation years, which played no part in the choice, agree: the slope is 0.62 with the share and $`-0.29`$ without it.
+
+Evidence: `test_the_specific_share_grows_when_correlations_move`, `results/development.json`, `results/ablations_validation.json`. Remaining: the distance is above one in turbulent years and below one in calm ones, because the size of a coming month is taken to be average. This affects the densities and not the primary test, which compares whole years.
 
 ### 23. Power on the structure of the returns
 
@@ -193,7 +195,7 @@ The order puts first what could overturn a later result. A phase is closed when 
 | 5 | Literature: position against work since 2024, claims of novelty checked one by one | 3 | first version in `docs/literature.md` |
 | 6 | Data: release pinned by digest, transformations, missing-month report, no redistribution | 3 | done, file read and described through 2014 |
 | 7 | The six simpler rules, each checked against a closed form or a second implementation | 3 | done |
-| 8 | Development study on 1990 to 2009, validation on 2010 to 2014, freeze | 4 | |
+| 8 | Development study on 1990 to 2009, validation on 2010 to 2014, freeze | 4 | both runs done, freeze not decided |
 | 9 | Continuous integration, pinned environment, one command per table | 4 | type checks and test coverage run on every push, versions in `requirements.lock`, commands in `Makefile` |
 | 10 | Holdout, once, and the article | 5 | |
 
