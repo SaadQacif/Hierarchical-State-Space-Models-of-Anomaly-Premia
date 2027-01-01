@@ -1,0 +1,74 @@
+# Holdout study
+
+The preregistration was frozen as version 1.0 on 1 January 2027 (`FREEZE.json`, commit 3556060). The holdout, January 2015 to December 2025, was then evaluated once, and the log of that single run is in `results/holdout_log.jsonl`. This document reports every hypothesis in the order and with the words fixed in advance. There was no departure from the preregistration.
+
+## Verdicts
+
+| Hypothesis | Estimate | $`p`$-value | Verdict |
+|---|---|---|---|
+| H1, the revisions of the drifting model predict errors of the static model | slope 0.58, 95 percent set 0.21 to 1.00 | 0.0026 | supported |
+| H2, the slope exceeds one half, so that the drifting forecast has the lower weighted squared error | the same | 0.32 | not supported |
+| H3, the drifting model beats each of the six simpler rules | see below | 0.43 at the least | not reached |
+| H4, the likelihood ratio rejects zero drift in January 2015 | ratio 286.9 | 0.005 | supported |
+
+H1 and H4 are each tested at the one-sided level of 0.025. The sequence stops at H2, so the comparisons of H3 are descriptive.
+
+## Primary result
+
+For 132 months and up to 207 anomalies, a revision of one unit by the drifting model was followed by 0.58 units of realised return in the same direction. A slope of zero would mean that the revisions carry no information, and a slope of one that they have the right size. The set excludes zero and contains one half, the point above which using the revisions in full lowers the weighted error. Part of what the drifting model learns from recent years therefore comes true out of sample, and the data do not decide whether its revisions are small enough to be used in full.
+
+The moving-block bootstrap gives the same slope with a set from 0.28 to 0.93. The version that weights months by their calmness gives 0.85 with a set from 0.58 to 1.10. Neither changes a verdict. The development, validation and holdout periods give slopes of 0.69, 0.62 and 0.58.
+
+The estimated rate of drift stays between 0.026 and 0.030 in all eleven years, a half-life of 23 to 26 years. Every fit converged.
+
+## Accuracy
+
+| Forecast of the yearly average | Mean squared error | $`p`$-value, Holm |
+|---|---|---|
+| drifting model | 0.1293 | |
+| static, discounted with a half-life of 2 years | 0.1307 | 0.43 |
+| average kept since publication | 0.1321 | 0.43 |
+| static model | 0.1322 | |
+| zero | 0.1349 | 0.43 |
+| static without haircuts | 0.1399 | 0.43 |
+| own average | 0.1447 | 0.43 |
+| own average of discoveries, zero otherwise | 0.1447 | 0.43 |
+
+The drifting model has the lowest error of the eight methods, 2.2 percent below the static model, and no difference is significant. The unweighted error of single months is lower by 0.002, with a one-sided $`p`$-value of 0.27, and the joint log predictive density is higher by 0.0005 per return and month, also with a $`p`$-value of 0.27. A forecast of zero is only 4 percent worse than the best method, which shows how little of a yearly average can be predicted after publication.
+
+## Calibration
+
+The squared distance of the returns from their forecast is 1.06 with a target of one, and 88 percent of the returns lie in their 90 percent intervals. The densities are too narrow in 2020, when the distance is 2.20 and the coverage 74 percent, because the size of a coming month is taken to be average.
+
+## Variants
+
+These were run after the main result and are descriptive.
+
+| Version | Slope | 95 percent set | Rate in 2025 | Error, static | Error, drifting | Distance |
+|---|---|---|---|---|---|---|
+| as in the study | 0.58 | 0.21 to 1.00 | 0.027 | 0.1322 | 0.1293 | 1.06 |
+| no category term | 0.60 | 0.22 to 1.04 | 0.027 | 0.1324 | 0.1289 | 1.06 |
+| no market-wide variance | 0.62 | 0.27 to 0.99 | 0.030 | 0.1322 | 0.1305 | 1.06 |
+| free market-wide variance | 0.58 | 0.21 to 1.00 | 0.027 | 0.1322 | 0.1291 | 1.06 |
+| no haircuts | 0.73 | 0.48 to 1.00 | 0.026 | 0.1399 | 0.1295 | 1.06 |
+| no yearly shocks | 0.64 | 0.35 to 0.95 | 0.035 | 0.1324 | 0.1293 | 1.07 |
+| random walk | 0.46 | 0.04 to 0.94 | 0.024 | 0.1322 | 0.1303 | 1.07 |
+| no specific share | -0.28 | -0.66 to 0.04 | 0.376 | 0.1321 | 0.1305 | 2.61 |
+| neither shocks nor share | -0.03 | -0.31 to 0.22 | 0.444 | 0.1333 | 0.1307 | 2.61 |
+| uncorrelated noise | 0.30 | -0.01 to 0.56 | 0.431 | 0.1327 | 0.1397 | 1.24 |
+
+The seven versions that share the noise estimate of the study have slopes from 0.46 to 0.73 and sets that exclude zero. The result does not depend on the haircuts, on the yearly shocks or on the treatment of the market-wide variance. It does depend on the noise. Without the share of variance that is set aside for single anomalies, the estimated rate is above 0.37 and the slope is not different from zero. That share was introduced on the years up to 2009 and was part of the design before the validation run, and in these versions the distance from the forecasts is 2.61, so their densities are far from calibrated. A reader should take the finding as conditional on a noise covariance that handles near-duplicate anomalies.
+
+Static shrinkage averaged over the date of one common break has an error of 0.1301, close to the drifting model. Abrupt change is not ruled out.
+
+## Exploratory remarks
+
+These were not planned. The ratio of the yearly terms is positive in nine of eleven years and slightly negative in 2020 and 2021. When any single year is left out, the slope lies between 0.48 and 0.70 and the $`p`$-value stays below 0.007.
+
+## Interpretation
+
+The reading fixed in advance for this outcome is that the revisions of the drifting model predict part of the static model's errors out of sample. This is evidence about forecasts. Drift in expected returns would produce it, and so could a single break, a haircut of the wrong form or priced risk that changes slowly. The test rests on eleven yearly averages, and its validity for forecasts that learn from an expanding sample is supported by simulation and not by a theorem. The returns are before trading costs, and nothing here is a tradable profit.
+
+## Reproduction
+
+The commands `python scripts/check_readiness.py`, `python scripts/run_study.py holdout` and `python scripts/run_ablations.py holdout` produce the figures, the second only where no result is stored. The result is in `results/holdout.json` with the commit, the digests and the versions it was made with, the monthly scores are in `results/holdout_scores.csv`, and the primary $`p`$-values can be recomputed from the latter with a one-sample $`t`$ test on yearly averages.

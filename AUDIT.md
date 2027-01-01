@@ -1,8 +1,8 @@
 # Technical audit
 
-This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. Findings 1 to 20 rest on synthetic panels. Findings 21 to 23 come from returns up to December 2009, and the validation period, 2010 to 2014, has since been run once without a change to the specification. No return from 2015 on has been read.
+This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. Findings 1 to 20 rest on synthetic panels. Findings 21 to 23 come from returns up to December 2009, and the validation period, 2010 to 2014, was then run once without a change to the specification. The holdout was opened once, after the freeze.
 
-Last updated on 1 January 2027, after the validation run.
+Last updated on 1 January 2027, after the holdout run.
 
 ## Summary
 
@@ -212,6 +212,6 @@ The order puts first what could overturn a later result. A phase is closed when 
 | 7 | The six simpler rules, each checked against a closed form or a second implementation | 3 | done |
 | 8 | Development study on 1990 to 2009, validation on 2010 to 2014, freeze | 4 | done, version 1.0 frozen |
 | 9 | Continuous integration, pinned environment, one command per table | 4 | type checks and test coverage run on every push, versions in `requirements.lock`, commands in `Makefile` |
-| 10 | Holdout, once, and the article | 5 | |
+| 10 | Holdout, once, and the article | 5 | holdout done |
 
-Phase 4 comes before any real return is read. The holdout from January 2015 stays closed until the preregistration is frozen.
+Phase 4 comes before any real return is read. The holdout was evaluated on 1 January 2027 under version 1.0 of the preregistration and is reported in `docs/holdout_study.md`.
