@@ -1,0 +1,45 @@
+{
+ "passed": true,
+ "development": {
+  "largest_gap_to_stored_result": 0.0,
+  "largest_gap_of_scipy_p_values": 1.1102230246251565e-16,
+  "agrees": true,
+  "every_fit_converged": true
+ },
+ "validation": {
+  "largest_gap_to_stored_result": 0.0,
+  "largest_gap_of_scipy_p_values": 2.7755575615628914e-17,
+  "agrees": true,
+  "every_fit_converged": true
+ },
+ "no later return changes a forecast": {
+  "monthly_scores_to_june_2012_identical": true,
+  "first_changed_month_differs": true,
+  "january_forecasts_of_all_methods_identical": true
+ },
+ "no unpublished anomaly changes a forecast": {
+  "unpublished_anomalies_replaced": 41,
+  "monthly_scores_identical": true,
+  "january_forecasts_of_all_methods_identical": true
+ },
+ "scaling uses the past only": {
+  "scaled_returns_identical": true
+ },
+ "forecasts agree with a second implementation": {
+  "returns_conditioned_on": 4945,
+  "largest_gap": 1.6298074001497298e-13,
+  "agrees": true
+ },
+ "environment": {
+  "data_sha256": "76599d94beab94cc8973d8a126e8efbed98ee79f677738c55b2389f17387ba96",
+  "data_match": true,
+  "versions": {
+   "numpy": "2.5.3",
+   "scipy": "1.18.1",
+   "pandas": "3.0.5",
+   "pyarrow": "27.0.0"
+  },
+  "versions_match_the_lock_file": true,
+  "source_unchanged_since_before_the_validation": true
+ }
+}

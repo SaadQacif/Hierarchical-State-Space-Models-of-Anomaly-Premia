@@ -4,7 +4,7 @@ export OMP_NUM_THREADS := 1
 PY := python
 WORKERS ?= 4
 
-.PHONY: check test identification covariance numerics inference processes data development validation calibrated drift-test
+.PHONY: check test identification covariance numerics inference processes data development validation calibrated drift-test readiness
 
 check:
 	ruff check . && ruff format --check . && mypy
@@ -46,3 +46,6 @@ drift-test:
 validation:
 	$(PY) scripts/run_study.py validation
 	$(PY) scripts/run_ablations.py validation --workers $(WORKERS)
+
+readiness:
+	$(PY) scripts/check_readiness.py --workers $(WORKERS)

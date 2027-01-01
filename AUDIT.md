@@ -178,6 +178,21 @@ Section 7 of the preregistration rested on correlations and dispersion chosen by
 
 Evidence: `results/calibrated.md`, `docs/development_study.md`. Remaining: no rate in 40 panels can show a size below 0.09 with 95 percent confidence. The sharper evidence on size comes from the 900 driftless panels of finding 17, which were run with version 0.4 of the specification.
 
+## Review before the freeze
+
+Six conditions were examined on 1 January 2027, before the holdout was opened.
+
+| Condition | Evidence | Verdict |
+|---|---|---|
+| Temporal integrity | With every raw return after June 2012 replaced, forecasts and scores up to that month are identical to the last bit, and so they are with the history of all 41 anomalies not yet published in 2011 replaced. Scaling uses the past only (`results/readiness.json`). | holds |
+| Preregistration | Version 1.0 fixes hypotheses, estimators, eight methods, levels and the reading of every outcome. The run is refused if the document, the returns or the source differs from the frozen ones. | holds |
+| Statistical rigour | Years are the unit of the test, so dependence inside a year and across anomalies is unrestricted. A fixed sequence with Holm's correction controls the error over the hypotheses. Without drift H1 was supported in 1.3 percent of 900 panels and in none of 40 with the noise of the returns. Finding 15 remains: no theorem covers forecasts that learn from an expanding sample. | holds, supported by simulation |
+| Reproducibility | Digests of returns, document and source, pinned versions, fixed seeds, commit and time of the run are recorded. The development and validation results were reproduced without any difference. | holds |
+| Validation | All 197 tests pass here and in continuous integration, every fit of both periods converged, and the full run was rehearsed on made-up returns. | holds |
+| Integrity | Each start and end of a holdout run is logged, a second run is refused, and Section 9 of the preregistration commits the report to every outcome. | holds |
+
+The returns come from a release built on revised databases and not from the files that existed at the time. This is stated as a limit in Section 10 of the preregistration.
+
 ## Checks at the time of writing
 
 All 197 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and the process study were all run on the present code for the parts they use, and their tables are in `results`.
@@ -195,7 +210,7 @@ The order puts first what could overturn a later result. A phase is closed when 
 | 5 | Literature: position against work since 2024, claims of novelty checked one by one | 3 | first version in `docs/literature.md` |
 | 6 | Data: release pinned by digest, transformations, missing-month report, no redistribution | 3 | done, file read and described through 2014 |
 | 7 | The six simpler rules, each checked against a closed form or a second implementation | 3 | done |
-| 8 | Development study on 1990 to 2009, validation on 2010 to 2014, freeze | 4 | both runs done, freeze not decided |
+| 8 | Development study on 1990 to 2009, validation on 2010 to 2014, freeze | 4 | done, version 1.0 frozen |
 | 9 | Continuous integration, pinned environment, one command per table | 4 | type checks and test coverage run on every push, versions in `requirements.lock`, commands in `Makefile` |
 | 10 | Holdout, once, and the article | 5 | |
 
