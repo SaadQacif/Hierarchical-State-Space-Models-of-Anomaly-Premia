@@ -4,7 +4,7 @@ export OMP_NUM_THREADS := 1
 PY := python
 WORKERS ?= 4
 
-.PHONY: check test identification covariance numerics inference processes data development validation calibrated drift-test readiness
+.PHONY: check test identification covariance numerics inference processes data development validation calibrated drift-test readiness paper
 
 check:
 	ruff check . && ruff format --check . && mypy
@@ -49,3 +49,10 @@ validation:
 
 readiness:
 	$(PY) scripts/check_readiness.py --workers $(WORKERS)
+
+paper:
+	$(PY) scripts/forecast_paths.py
+	$(PY) scripts/paper_tables.py
+	$(PY) scripts/paper_figures.py
+	$(PY) scripts/check_paper.py
+	cd paper && latexmk -pdf main.tex

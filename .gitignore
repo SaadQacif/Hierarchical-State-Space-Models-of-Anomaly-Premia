@@ -13,6 +13,5 @@ paper/*.bbl
 paper/*.blg
 paper/*.fls
 paper/*.fdb_latexmk
-paper/main.pdf
 .coverage
 /process_rows_from_*.zip

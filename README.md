@@ -8,7 +8,7 @@ The design has been settled on forecasts for 1990 to 2009, which are reported in
 
 The primary hypothesis is supported. The revisions made by the drifting model predict part of the errors of the static model, with a slope of 0.58 and a 95 percent confidence set from 0.21 to 1.00 ($`p = 0.003`$), where zero means no information and one means revisions of the right size. The development and validation periods gave 0.69 and 0.62. Whether using the revisions in full improves accuracy is not decided. The mean squared error of a yearly forecast is 2.2 percent lower than with constant expected returns, which is not significant. The finding is conditional on a noise covariance that accounts for near-duplicate anomalies.
 
-The design is in [PREREGISTRATION.md](PREREGISTRATION.md), version 1.0. The derivations are in [docs/theory.md](docs/theory.md). The synthetic results are in [docs/simulation_study.md](docs/simulation_study.md) for seventeen processes and in [docs/inference_study.md](docs/inference_study.md) for the test. [docs/literature.md](docs/literature.md) compares the study with earlier work. [AUDIT.md](AUDIT.md) records each known deficiency with its correction and its evidence, and holds the work plan.
+The paper is in [paper/main.pdf](paper/main.pdf). The design is in [PREREGISTRATION.md](PREREGISTRATION.md), version 1.0. The derivations are in [docs/theory.md](docs/theory.md). The synthetic results are in [docs/simulation_study.md](docs/simulation_study.md) for seventeen processes and in [docs/inference_study.md](docs/inference_study.md) for the test. [docs/literature.md](docs/literature.md) compares the study with earlier work. [AUDIT.md](AUDIT.md) records each known deficiency with its correction and its evidence, and holds the work plan.
 
 ## Running it
 
@@ -25,6 +25,7 @@ python scripts/run_drift_test.py
 python scripts/check_readiness.py
 python scripts/run_study.py holdout
 python scripts/run_ablations.py holdout
+make paper
 python scripts/process_study.py --panels 200
 python scripts/process_report.py
 python scripts/inference_study.py --replications 8000
@@ -34,7 +35,7 @@ python scripts/identification_study.py
 python scripts/numerics_study.py
 ```
 
-The first commands read the returns, which `prepare_data.py` downloads and checks against the recorded digest. The process study is the long one, about a minute per panel and core for 3,400 panels, and the calibrated study takes about two minutes per panel. Both use every core, may be stopped at any time, and go on from where they were when the same command is given again. Each script writes its table to `results`. The study scripts download the public documentation file of the Open Source Asset Pricing project, which holds sample and publication years but no returns, and check its digest.
+The first commands read the returns, which `prepare_data.py` downloads and checks against the recorded digest. The process study is the long one, about a minute per panel and core for 3,400 panels, and the calibrated study takes about two minutes per panel. Both use every core, may be stopped at any time, and go on from where they were when the same command is given again. Each script writes its table to `results`. The paper needs LaTeX, and `scripts/check_paper.py` compares the numbers in its text with the stored results. The study scripts download the public documentation file of the Open Source Asset Pricing project, which holds sample and publication years but no returns, and check its digest.
 
 ## Data and terms
 
