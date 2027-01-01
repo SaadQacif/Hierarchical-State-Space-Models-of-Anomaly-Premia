@@ -51,8 +51,8 @@ readiness:
 	$(PY) scripts/check_readiness.py --workers $(WORKERS)
 
 size:
-	$(PY) scripts/final_size.py --panels 200 --workers $(WORKERS)
-	$(PY) scripts/calibrated_size.py --panels 20 --workers $(WORKERS)
+	$(PY) scripts/final_size.py --workers $(WORKERS)
+	$(PY) scripts/calibrated_size.py --workers $(WORKERS)
 	$(PY) scripts/size_report.py
 
 exploratory:

@@ -1,6 +1,6 @@
 """Size and coverage of the yearly t test for the frozen model with its parameters held fixed.
 
-    python scripts/final_size.py --panels 200 --workers 4
+    python scripts/final_size.py --workers 4
 
 The filter, the yearly shocks, the noise covariance with its specific share, the weights of months
 and the evaluation are those of the study. The parameters are the static and the drifting fit to
@@ -9,6 +9,10 @@ forecaster therefore revises in every panel, also where expected returns are con
 always has something to judge. In calibrated_size.py everything is estimated again, and in many
 panels without drift the two forecasts then coincide. The worlds are its two worlds without drift
 and a third in which expected returns drift at the fitted rate and the true slope is one.
+
+Panels 0 to 199 of each world measure the rate of support and the coverage. Their population slope
+comes from separate panels, numbered from 200 on: 400 in each world without drift, where the slope
+has to be estimated, and 200 in each with drift.
 
 The simulation was added after the holdout run and changes nothing in it. No return after 2009 is
 used. Rows go to results/raw/size_fixed, and a stopped run continues where it was.
@@ -30,13 +34,15 @@ from anomdrift.noise import Noise, _quadratics, _tail_index, month_weight
 from anomdrift.panel import Panel
 
 FOLDER = Path("results/raw/size_fixed")
-WORLDS = (
-    "model noise",
-    "random months",
-    "moving conditions",
-    "model noise, drift",
-    "random months, drift",
-)
+EVALUATED = 200
+PANELS = {
+    "model noise": EVALUATED + 400,
+    "random months": EVALUATED + 400,
+    "moving conditions": EVALUATED + 400,
+    "model noise, drift": EVALUATED + 200,
+    "random months, drift": EVALUATED + 200,
+}
+WORLDS = tuple(PANELS)
 
 
 def replicate(world: str, rep: int) -> dict:
@@ -78,14 +84,13 @@ def replicate(world: str, rep: int) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--panels", type=int, default=200, help="panels in each world")
     parser.add_argument("--workers", type=int, default=os.cpu_count())
     args = parser.parse_args()
     FOLDER.mkdir(parents=True, exist_ok=True)
     path = FOLDER / "rows.jsonl"
     rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
     done = {(row["world"], row["rep"]) for row in rows}
-    jobs = [(world, rep) for rep in range(args.panels) for world in WORLDS]
+    jobs = [(w, rep) for rep in range(max(PANELS.values())) for w in WORLDS if rep < PANELS[w]]
     with ProcessPoolExecutor(args.workers) as pool, path.open("a") as out:
         for future in as_completed([pool.submit(replicate, *j) for j in jobs if j not in done]):
             out.write(json.dumps(future.result()) + "\n")
