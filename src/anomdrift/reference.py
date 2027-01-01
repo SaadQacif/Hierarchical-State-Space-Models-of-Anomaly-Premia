@@ -21,7 +21,9 @@ def dense_covariance(hyper: Hyper, panel: Panel, noise: np.ndarray) -> np.ndarra
         time = np.exp(-hyper.gamma * np.abs(np.subtract.outer(panel.year, panel.year)))
     signal = np.kron(time, prior_covariance(hyper, panel.cluster))
     signal += hyper.mu_sd**2
-    return np.outer(h, h) * signal + np.kron(np.diag(1.0 / panel.weight), noise)
+    same_year = np.equal.outer(panel.year, panel.year).astype(float)
+    shock = np.kron(same_year, hyper.shock_covariance(noise))
+    return np.outer(h, h) * signal + shock + np.kron(np.diag(1.0 / panel.weight), noise)
 
 
 def dense_log_likelihood(hyper: Hyper, panel: Panel, noise: np.ndarray) -> float:

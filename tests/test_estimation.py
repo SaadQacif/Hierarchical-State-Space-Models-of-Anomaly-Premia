@@ -2,10 +2,11 @@ import numpy as np
 import pytest
 from scipy.stats import chi2
 
+from anomdrift.criterion import compress, value
 from anomdrift.fit import drift_profile, fit_nested, fit_static
 from anomdrift.metadata import cluster_codes
 from anomdrift.model import Filter, Hyper, run
-from anomdrift.noise import estimate_noise, pooled_covariance, shrunk_covariance
+from anomdrift.noise import estimate_noise, own_share, pooled_covariance, shrunk_covariance
 from anomdrift.panel import Panel, blocks
 from anomdrift.simulate import Design, block_noise, draw
 
@@ -114,7 +115,7 @@ def test_drifting_optimum_is_never_below_the_static_one(seed):
     assert nested.drifting.log_likelihood >= nested.static.log_likelihood - 1e-9
     assert nested.drifting.converged and nested.static.converged
     assert nested.static.log_likelihood >= fit_static(panel, noise).log_likelihood - 1e-9
-    again = run(Filter(nested.drifting.hyper, panel.cluster, noise), blocks(panel))
+    again = value(nested.drifting.hyper, compress(panel, noise), panel.cluster)
     assert again == pytest.approx(nested.drifting.log_likelihood, abs=1e-9)
     if nested.drifting.hyper.gamma == 0.0:
         assert "gamma" in nested.drifting.at_bound
@@ -181,3 +182,22 @@ def test_noise_level_and_tail_in_a_small_cross_section(tail, scale):
     assert np.mean(level) == pytest.approx(scale, rel=0.03)
     assert np.mean(average) == pytest.approx(1.0, abs=4 * np.std(average) / np.sqrt(60))
     assert np.median(tails) > 40 if tail is None else 4.0 < np.median(tails) < 6.5
+
+
+def test_the_specific_share_grows_when_correlations_move():
+    """Loadings that change every year make past correlations a worse guide to the next year."""
+    n, years = 40, 20
+    far = np.full(n, 2100)
+    shares = []
+    for change in (0.0, 0.6):
+        rng = np.random.default_rng(11)
+        fixed = rng.normal(size=(n, 3))
+        rows = []
+        for _ in range(years):
+            load = fixed + change * rng.normal(size=fixed.shape)
+            load /= np.linalg.norm(load, axis=1, keepdims=True)
+            cov = 0.95 * load @ load.T + 0.05 * np.eye(n)
+            rows.append(rng.multivariate_normal(np.zeros(n), cov, 12))
+        year = np.repeat(np.arange(1980, 1980 + years), 12)
+        shares.append(own_share(Panel(np.vstack(rows), year, far, far, np.arange(n) // 5), 1e4))
+    assert shares[0] <= 0.05 and shares[1] >= 0.2

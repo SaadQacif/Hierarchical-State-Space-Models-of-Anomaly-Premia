@@ -36,11 +36,11 @@ def main() -> None:
         record = dict(zip(ABLATIONS, found, strict=True))
     out = Path(f"results/ablations_{args.period}.json")
     out.write_text(json.dumps(record, indent=1, default=float) + "\n")
-    print(f"{'version':28s}{'slope':>9s}{'static':>10s}{'drift':>10s}")
+    print(f"{'version':28s}{'slope':>9s}{'static':>10s}{'drift':>10s}{'distance':>10s}")
     for name, r in record.items():
         slope = "none" if r["slope"] is None else f"{r['slope']:.3f}"
         print(f"{name:28s}{slope:>9s}{r['yearly_error']['static']:10.5f}", end="")
-        print(f"{r['yearly_error']['drift']:10.5f}")
+        print(f"{r['yearly_error']['drift']:10.5f}{r['distance']:10.2f}")
 
 
 if __name__ == "__main__":

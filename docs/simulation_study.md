@@ -2,6 +2,8 @@
 
 The study runs the planned procedure from start to finish on synthetic panels, before any real return is read. It asks four things. Does the estimator recover the drift rate at the size of the real panel? Do the tests stay quiet when there is no drift? How often do they find drift that is there? And what do they do when the model is wrong?
 
+The panels below were run with version 0.4 of the specification (commit 32f92c2), which has no yearly shock and no share of variance set aside for single anomalies, and the processes contain neither feature. Their purpose is to compare processes under one procedure. The size and power that apply to the final specification, measured on panels with the noise of the real returns, are in [development_study.md](development_study.md).
+
 ## Design
 
 Each panel has the 212 anomalies of the documentation file, with their sample years, publication years and economic categories, over January 1963 to December 2025. Unless a process says otherwise, expected returns have a mean of 0.15 monthly Sharpe units, standard deviations of 0.05 for the market-wide and category parts and 0.07 for the individual part, and haircuts of 0.26 and 0.58, the declines reported by McLean and Pontiff (2016). Noise is correlated 0.5 within and 0.05 across categories. These settings are plausible values chosen by hand. They are not estimates.

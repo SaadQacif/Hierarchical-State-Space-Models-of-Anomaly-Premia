@@ -12,7 +12,7 @@ from scipy.stats import norm
 from anomdrift.criterion import compress
 from anomdrift.model import LOG_2PI, Filter, Hyper, check_noise
 from anomdrift.noise import Noise, estimate_noise, month_weight
-from anomdrift.panel import Panel, blocks
+from anomdrift.panel import Panel
 
 HALF_WIDTH = float(norm.ppf(0.95))
 
@@ -93,39 +93,37 @@ def real_time_scores(
             known.published,
             known.cluster,
         )
+        stage = current.stage()[0]
         base: dict[int, np.ndarray] = {}
         for name in order:
-            filt = Filter(rules[name](year, known, noise), known.cluster, noise.cov)
+            hyper = rules[name](year, known, noise)
+            filt = Filter(hyper, known.cluster, noise.cov)
             for k, past in enumerate(history):
-                filt.condition(past.present, past.stage, past.mean, past.cov)
+                filt.condition(past.present, past.stage, past.mean, past.total(hyper))
                 following = history[k + 1].year if k + 1 < len(history) else year
                 filt.next_year(following - past.year)
+            # Expected returns plus the shock of the year form one vector that is constant until
+            # December, so the months of the year update its mean and covariance directly.
+            centre, spread = filt.predict(np.arange(known.n), stage)
+            spread = spread + hyper.shock_covariance(noise.cov)
             for t in range(rows.size):
                 present = np.flatnonzero(~np.isnan(current.y[t]))
                 if present.size == 0:
                     continue
                 own = noise.cov[np.ix_(present, present)]
-                gap = current.y[t, present] - average[present]
+                y = current.y[t, present]
+                gap = y - average[present]
                 weight = month_weight(gap @ np.linalg.solve(own, gap), present.size, noise.tail)
-                month = Panel(
-                    current.y[[t]],
-                    current.year[[t]],
-                    known.sample_end,
-                    known.published,
-                    known.cluster,
-                    np.array([weight]),
-                )
-                block = blocks(month)[0]
-                mean, cov = filt.predict(block.present, block.stage)
-                cov = cov + noise.typical * own
+                mean, level = centre[present], spread[np.ix_(present, present)]
+                cov = level + noise.typical * own
                 if name == reference:
                     base[t] = mean
                 move = mean - base[t]
                 weighted = np.linalg.solve(own, move)
-                joint, marginal, inside, distance = log_scores(block.mean, mean, cov)
-                error = float(np.mean((block.mean - mean) ** 2))
-                n = block.present.size
-                cross = float(weighted @ (block.mean - base[t])) / n
+                joint, marginal, inside, distance = log_scores(y, mean, cov)
+                error = float(np.mean((y - mean) ** 2))
+                n = present.size
+                cross = float(weighted @ (y - base[t])) / n
                 square = float(weighted @ move) / n
                 out[name].append(
                     Score(
@@ -142,5 +140,7 @@ def real_time_scores(
                         distance,
                     )
                 )
-                filt.update(block)
+                gain = np.linalg.solve(level + own / weight, spread[present]).T
+                centre = centre + gain @ (y - mean)
+                spread = spread - gain @ spread[present]
     return out

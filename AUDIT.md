@@ -1,8 +1,8 @@
 # Technical audit
 
-This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. No real return has been used for anything reported here.
+This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. Findings 1 to 20 rest on synthetic panels. Findings 21 to 23 come from returns up to December 2009. No return from 2015 on has been read.
 
-Last updated on 31 December 2026, at the end of the fourth phase of the work plan below.
+Last updated on 1 January 2027, at the end of the development study.
 
 ## Summary
 
@@ -28,6 +28,9 @@ Last updated on 31 December 2026, at the end of the fourth phase of the work pla
 | 18 | Hyperparameters not estimated again each January in the simulations | medium | corrected |
 | 19 | Gradient of the criterion by finite differences | low | corrected |
 | 20 | Test of H4 specified and not implemented | medium | corrected, size measured |
+| 21 | Excess variance of yearly averages read as drift | high | corrected, size measured |
+| 22 | Variance of near-duplicate anomalies understated | high | corrected, calibration measured |
+| 23 | Power measured with a noise structure set by hand | medium | measured again on the structure of the returns |
 
 ## Findings
 
@@ -155,9 +158,27 @@ Evidence: `tests/test_criterion.py` compares the compressed criterion with the d
 
 Evidence: `tests/test_processes.py` checks that null panels keep dates, gaps and variances, that completed months have the estimated covariance, and that strong drift is found.
 
+### 21. Excess variance of yearly averages
+
+In the returns up to 2009 the average of a year varies more than the spread of its months implies. Monthly returns of one anomaly have autocorrelations of about 0.10 at one month and 0.03 at two, and weak dependence of this size adds up over twelve months. A model that knows only independent months has one way to explain the excess, which is expected returns that change from year to year, so it overstates the rate of drift. Both models now have a yearly shock with covariance $`\kappa C/12`$, derived in Section 1 of the theory notes, and the null panels of H4 contain it. The estimated rate of drift in January 2010 is 0.030 with the shock.
+
+Evidence: `test_compression_is_exact_for_any_pattern_of_missing_months` and `test_scores_with_yearly_shocks_are_conditional_densities` compare the criterion and the monthly forecasts with one Gaussian vector written out, `test_null_panels_carry_the_yearly_shocks` checks the null panels, and `docs/development_study.md` reports the fits with and without the shock. Remaining: the shock reproduces the variance of a yearly average exactly and the order of months only approximately, and it does not describe a seasonal pattern that returns in the same month of each year.
+
+### 22. Near-duplicate anomalies
+
+The correlations of published anomalies range from $`-0.88`$ to 0.99. The differences between near duplicates have little variance, the sample correlation understates it, and the joint forecasts are then too sure of themselves. A share of every variance is now assigned to the anomaly itself and chosen by cross-validation on past years. On forecasts for 1990 to 2009 the squared distance of the returns from their forecast, in units of the predictive covariance and divided by its dimension, is 0.93 with a target of 1, and 89.9 percent of the returns lie in their 90 percent intervals. Without the share the distance is 1.83 and the estimated rate of drift is about ten times as high.
+
+Evidence: `test_the_specific_share_grows_when_correlations_move`, `results/development.json`. Remaining: the distance is above one in turbulent years and below one in calm ones, because the size of a coming month is taken to be average. This affects the densities and not the primary test, which compares whole years.
+
+### 23. Power on the structure of the returns
+
+Section 7 of the preregistration rested on correlations and dispersion chosen by hand. `scripts/calibrated_study.py` draws panels from the model fitted to the returns up to 2009, with real residual months. In 40 panels without drift no test rejects, and with drift at the estimated rate every test does. The simulated null of H4 is concentrated at zero, and its upper percentile alone would have rejected in 6 of the 40, so H4 also needs a ratio above 3.84. The spread of the yearly terms in the returns themselves is larger than in these panels. Extrapolating it to eleven years gives a probability of 0.53 for H1 and 0.11 for H2.
+
+Evidence: `results/calibrated.md`, `docs/development_study.md`. Remaining: no rate in 40 panels can show a size below 0.09 with 95 percent confidence. The sharper evidence on size comes from the 900 driftless panels of finding 17, which were run with version 0.4 of the specification.
+
 ## Checks at the time of writing
 
-All 191 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and the process study were all run on the present code for the parts they use, and their tables are in `results`.
+All 197 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and the process study were all run on the present code for the parts they use, and their tables are in `results`.
 
 ## Work plan
 
@@ -170,7 +191,7 @@ The order puts first what could overturn a later result. A phase is closed when 
 | 3 | Missing data, eligibility, validation, numerics | 1 | done |
 | 4 | Simulation: 150 panels for each of seventeen processes on the 212 anomalies, H4 with its simulated null, hyperparameters estimated again each January | 2 | done |
 | 5 | Literature: position against work since 2024, claims of novelty checked one by one | 3 | first version in `docs/literature.md` |
-| 6 | Data: release pinned by digest, transformations, missing-month report, no redistribution | 3 | code tested on made-up files, real file not read yet |
+| 6 | Data: release pinned by digest, transformations, missing-month report, no redistribution | 3 | done, file read and described through 2014 |
 | 7 | The six simpler rules, each checked against a closed form or a second implementation | 3 | done |
 | 8 | Development study on 1990 to 2009, validation on 2010 to 2014, freeze | 4 | |
 | 9 | Continuous integration, pinned environment, one command per table | 4 | type checks and test coverage run on every push, versions in `requirements.lock`, commands in `Makefile` |

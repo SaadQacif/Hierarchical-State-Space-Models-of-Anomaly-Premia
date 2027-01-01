@@ -81,27 +81,29 @@ def posterior(hyper: Hyper, known: Panel, noise: np.ndarray, year: int) -> np.nd
     filt = Filter(hyper, known.cluster, noise)
     past = compress(known, noise)
     for k, block in enumerate(past):
-        filt.condition(block.present, block.stage, block.mean, block.cov)
+        filt.condition(block.present, block.stage, block.mean, block.total(hyper))
         following = past[k + 1].year if k + 1 < len(past) else year
         filt.next_year(following - block.year)
     everyone = np.arange(known.n)
     return filt.predict(everyone, np.full(known.n, POST_PUBLICATION))[0]
 
 
-def static_plain(year: int, known: Panel, noise: Noise) -> np.ndarray:
+def static_plain(year: int, known: Panel, noise: Noise, shock: bool = True) -> np.ndarray:
     """Hierarchical shrinkage with constant expected returns and no haircuts."""
-    return posterior(
-        fit_static(known, noise.cov, variant=Variant(haircut=False)).hyper, known, noise.cov, year
-    )
+    fit = fit_static(known, noise.cov, variant=Variant(haircut=False, shock=shock))
+    return posterior(fit.hyper, known, noise.cov, year)
 
 
 def discounted(half_life: float) -> Rule:
-    """The same shrinkage on a history whose precision halves every ``half_life`` years."""
+    """The same shrinkage on a history whose precision halves every ``half_life`` years.
+
+    The discount takes the place of a model for what changes, so the rule has no yearly shocks.
+    """
 
     def rule(year: int, known: Panel, noise: Noise) -> np.ndarray:
         age = np.arange(len(known.year), 0, -1) - 0.5
         faded = known.weighted(known.weight * 0.5 ** (age / (12.0 * half_life)))
-        return static_plain(year, faded, noise)
+        return static_plain(year, faded, noise, shock=False)
 
     return rule
 

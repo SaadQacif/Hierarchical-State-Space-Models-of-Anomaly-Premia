@@ -1,5 +1,7 @@
 """The data-generating processes and the null distribution of the drift test."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -87,11 +89,31 @@ def test_null_panels_keep_dates_level_and_noise():
     assert ratio.mean() == pytest.approx(1.0, abs=0.1)
 
 
+def test_null_panels_carry_the_yearly_shocks():
+    panel = generate(PROCESSES["constant"], design(), np.random.default_rng(7))
+    _, static, noise = likelihood_ratio(panel)
+    hyper = replace(static.hyper, shock=3.0)
+    model = null_model(panel.weighted(noise.weight), noise, replace(static, hyper=hyper))
+    gone = replace(model, static=replace(static, hyper=replace(hyper, shock=0.0)))
+
+    def spread(source):
+        out = []
+        for k in range(20):
+            y = source.draw(np.random.default_rng(k)).y.reshape(-1, 12, panel.n)
+            with np.errstate(invalid="ignore"):
+                out.append(np.nanvar(y.mean(axis=1), axis=0))
+        return np.nanmean(out, axis=0)
+
+    added = spread(model) - spread(gone)
+    expected = np.diag(hyper.shock_covariance(noise.cov))
+    assert added.mean() == pytest.approx(expected.mean(), rel=0.1)
+
+
 def test_a_repeated_month_is_never_placed_twice_in_a_year():
     panel = generate(PROCESSES["constant"], design(), np.random.default_rng(8))
     from anomdrift.drift_test import _distinct
 
-    rows = _distinct(panel.year, np.random.default_rng(0)).reshape(-1, 12)
+    rows = _distinct(panel.year, 700, np.random.default_rng(0)).reshape(-1, 12)
     assert all(np.unique(year).size == 12 for year in rows)
 
 

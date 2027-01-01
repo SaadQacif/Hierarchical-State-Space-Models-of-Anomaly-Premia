@@ -1,0 +1,62 @@
+{
+ "release": "Data-Release-2026.10",
+ "PredictorPortsFull.parquet": {
+  "sha256": "76599d94beab94cc8973d8a126e8efbed98ee79f677738c55b2389f17387ba96",
+  "source": "https://huggingface.co/datasets/OpenSourceAP/CrossSection/resolve/Data-Release-2026.10/Portfolios/Full%20Sets%20OP/PredictorPortsFull.parquet",
+  "retrieved": "2027-01-01"
+ },
+ "until": 2014,
+ "months": 624,
+ "anomalies": 212,
+ "without_any_month": [],
+ "gaps_inside_history": {
+  "BetaLiquidityPS": 11,
+  "ChNAnalyst": 5,
+  "DivOmit": 1,
+  "FirmAgeMom": 8
+ },
+ "last_year_if_early": {
+  "Activism1": 2007,
+  "Activism2": 2007,
+  "Governance": 2007,
+  "PatentsRD": 2008,
+  "ProbInformedTrading": 2013
+ },
+ "first_year_if_late": {
+  "AgeIPO": 1983,
+  "ChangeInRecommendation": 1995,
+  "ConsRecomm": 1995,
+  "DownRecomm": 1995,
+  "PredictedFE": 1985,
+  "ProbInformedTrading": 1996,
+  "UpRecomm": 1995
+ },
+ "eligible": {
+  "1990": 13,
+  "1991": 14,
+  "1992": 16,
+  "1993": 19,
+  "1994": 22,
+  "1995": 24,
+  "1996": 28,
+  "1997": 37,
+  "1998": 37,
+  "1999": 46,
+  "2000": 48,
+  "2001": 51,
+  "2002": 62,
+  "2003": 67,
+  "2004": 73,
+  "2005": 84,
+  "2006": 102,
+  "2007": 130,
+  "2008": 139,
+  "2009": 158,
+  "2010": 165,
+  "2011": 171,
+  "2012": 183,
+  "2013": 191,
+  "2014": 198,
+  "2015": 206
+ }
+}

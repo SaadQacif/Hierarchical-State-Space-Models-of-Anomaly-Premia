@@ -30,6 +30,11 @@ def diagonal_noise(known: Panel) -> Noise:
     return replace(noise, cov=np.diag(np.diag(noise.cov)))
 
 
+def sample_noise(known: Panel) -> Noise:
+    """The estimated noise with no share of variance set aside for single anomalies."""
+    return estimate_noise(known, share=0.0)
+
+
 @dataclass(frozen=True)
 class Ablation:
     variant: Variant = Variant()
@@ -42,7 +47,10 @@ ABLATIONS = {
     "no market-wide variance": Ablation(Variant(common="zero")),
     "free market-wide variance": Ablation(Variant(common="free")),
     "no haircuts": Ablation(Variant(haircut=False)),
+    "no yearly shocks": Ablation(Variant(shock=False)),
     "random walk": Ablation(Variant(walk=True)),
+    "no specific share": Ablation(noise_model=sample_noise),
+    "neither shocks nor share": Ablation(Variant(shock=False), sample_noise),
     "uncorrelated noise": Ablation(noise_model=diagonal_noise),
 }
 
@@ -70,7 +78,7 @@ def after_breaks(hyper: Hyper, known: Panel, noise: np.ndarray) -> np.ndarray:
                 filt.state.mean[1:] = 0.0
                 filt.state.cov[0, 1:] = filt.state.cov[1:, 0] = 0.0
                 filt.state.cov[1:, 1:] = filt.v
-            level += filt.condition(block.present, block.stage, block.mean, block.cov)
+            level += filt.condition(block.present, block.stage, block.mean, block.total(hyper))
         weight.append(level)
         forecast.append(filt.predict(everyone, stage)[0])
     share = np.exp(np.array(weight) - max(weight))
@@ -103,6 +111,8 @@ def compare(panel: Panel, ablation: Ablation, first_year: int, last_year: int) -
     out: dict = {
         "gamma": {y: f.drifting.hyper.gamma for y, f in models.fits.items()},
         "yearly_error": {name: float(e.mean()) for name, e in errors.items()},
+        "distance": float(np.average([s.distance for s in drift], weights=count)),
+        "inside_90": float(np.average([s.inside for s in drift], weights=count)),
         "slope": None,
     }
     if square.sum() > 1e-8:

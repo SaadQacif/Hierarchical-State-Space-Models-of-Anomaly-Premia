@@ -7,7 +7,7 @@ draw from the distribution of cluster deviations.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy.optimize import OptimizeResult, minimize
@@ -20,6 +20,7 @@ from anomdrift.panel import Panel
 # (docs/theory.md, Section 6), which makes the criterion nearly round for the optimiser.
 VARIANCE_UNIT, GAMMA_UNIT, HAIRCUT_UNIT = 0.001, 0.01, 0.05
 VARIANCE_MAX, GAMMA_MAX = 0.25, 3.0
+SHOCK_UNIT, SHOCK_MAX = 0.1, 20.0
 TOLERANCE = 1e-5  # in log density
 # A search that starts at an optimum already found has nowhere to go, and its line search fails.
 # Such a stop counts as converged if no feasible derivative exceeds SETTLED.
@@ -61,12 +62,14 @@ class Variant:
     """Which model is fitted. The default is the model of the study, the others are ablations.
 
     ``common`` says how the market-wide variance is set: ``tied`` to the category variance,
-    ``zero``, ``free``, or ``alone``, which is free with no category term.
+    ``zero``, ``free``, or ``alone``, which is free with no category term. ``shock`` adds the
+    yearly shocks.
     """
 
     haircut: bool = True
     common: str = "tied"
     walk: bool = False
+    shock: bool = True
 
     def __post_init__(self) -> None:
         if self.common not in ("tied", "zero", "free", "alone"):
@@ -76,7 +79,8 @@ class Variant:
     def names(self) -> tuple[str, ...]:
         first = {"free": ("v_common", "v_cluster"), "alone": ("v_common",)}
         cuts = ("haircut_sample", "haircut_published") if self.haircut else ()
-        return (*first.get(self.common, ("v_cluster",)), "v_own", *cuts)
+        shocks = ("shock",) if self.shock else ()
+        return (*first.get(self.common, ("v_cluster",)), "v_own", *cuts, *shocks)
 
     def hyper(self, values: dict[str, float], gamma: float) -> Hyper:
         full = {"v_common": 0.0, "v_cluster": 0.0} | values
@@ -102,12 +106,12 @@ class _Problem:
         self.static = StaticCriterion(self.years, self.cluster)
         self.evaluations = 0
         cut = np.array([name.startswith("haircut") for name in self.names])
-        self.unit = np.where(cut, HAIRCUT_UNIT, VARIANCE_UNIT)
-        self.bounds = [
-            (-1.0 / HAIRCUT_UNIT, 1.0 / HAIRCUT_UNIT) if c else (0.0, VARIANCE_MAX / VARIANCE_UNIT)
-            for c in cut
-        ]
-        start = {"haircut_sample": 0.2, "haircut_published": 0.4}
+        ratio = np.array([name == "shock" for name in self.names])
+        self.unit = np.where(cut, HAIRCUT_UNIT, np.where(ratio, SHOCK_UNIT, VARIANCE_UNIT))
+        low = np.where(cut, -1.0, 0.0)
+        high = np.where(cut, 1.0, np.where(ratio, SHOCK_MAX, VARIANCE_MAX))
+        self.bounds = list(zip(low / self.unit, high / self.unit, strict=True))
+        start = {"haircut_sample": 0.2, "haircut_published": 0.4, "shock": 0.3}
         self.first = np.array([start.get(name, 0.005) for name in self.names]) / self.unit
 
     def hyper(self, x: np.ndarray, gamma: float) -> Hyper:
@@ -210,7 +214,11 @@ def fit_nested(
     static.append(problem.solve(lowest(moving).x[:-1], 0.0))
     if lowest(moving).fun > lowest(static).fun:
         moving.append(problem.solve(np.append(lowest(static).x, 0.0), None))
-    return NestedFit(problem.fit(static, drift=False), problem.fit(moving, drift=True))
+    fixed, free = problem.fit(static, drift=False), problem.fit(moving, drift=True)
+    if free.hyper.gamma == 0.0:
+        # Both are then the same model, and must not differ by the tolerance of the search.
+        free = replace(free, hyper=fixed.hyper, log_likelihood=fixed.log_likelihood)
+    return NestedFit(fixed, free)
 
 
 def drift_profile(

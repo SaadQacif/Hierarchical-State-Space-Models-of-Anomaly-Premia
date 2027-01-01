@@ -11,24 +11,41 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.linalg import eigh
 from scipy.linalg.blas import dgemm, dsymm, dsymv, dsyrk, dtrsm
 from scipy.linalg.lapack import dpotrf, dpotri
 
 from anomdrift.model import LOG_2PI, Hyper, prior_covariance
 from anomdrift.panel import Panel
 
-PARAMETERS = ("v_common", "v_cluster", "v_own", "gamma", "haircut_sample", "haircut_published")
+PARAMETERS = (
+    "v_common",
+    "v_cluster",
+    "v_own",
+    "gamma",
+    "haircut_sample",
+    "haircut_published",
+    "shock",
+)
 
 
 @dataclass(frozen=True)
 class Year:
-    """One year of returns: an average with noise covariance ``cov`` over the series present."""
+    """One year of returns: an average with noise covariance ``cov`` over the series present.
+
+    ``month`` is a twelfth of the noise covariance of a month, the unit of the yearly shock.
+    """
 
     year: int
     present: np.ndarray
     stage: np.ndarray
     mean: np.ndarray
     cov: np.ndarray
+    month: np.ndarray
+
+    def total(self, hyper: Hyper) -> np.ndarray:
+        """Covariance of the average around the expected returns, yearly shock included."""
+        return self.cov if hyper.shock == 0.0 else self.cov + hyper.shock * self.month
 
 
 def compress(panel: Panel, noise: np.ndarray) -> list[Year]:
@@ -66,68 +83,122 @@ def compress(panel: Panel, noise: np.ndarray) -> list[Year]:
                 score[at] += inverse @ (weight[months] @ panel.y[np.ix_(rows[months], index)])
             cov = _inverse(precision)
             mean = cov @ score
-        out.append(Year(int(year), present, stage[rows[0], present], mean, cov))
+        month = noise[np.ix_(present, present)] / 12.0
+        out.append(Year(int(year), present, stage[rows[0], present], mean, cov, month))
     return out
+
+
+@dataclass(frozen=True)
+class _Precision:
+    """Inverse of cov + shock * month for one year, at any size of the shock.
+
+    Without gaps inside the year ``cov`` is a multiple ``ratio`` of ``month``, and the inverse is
+    ``root`` divided by a number. Otherwise ``root`` holds the vectors V with V' month V = I and
+    V' cov V diagonal, with ``ratio`` on the diagonal.
+    """
+
+    at: slice | np.ndarray
+    stage: np.ndarray
+    mean: np.ndarray
+    root: np.ndarray
+    ratio: np.ndarray
+    volume: float
+    gaps: bool
+
+    @classmethod
+    def of(cls, block: Year) -> _Precision:
+        chol = np.linalg.cholesky(block.month)
+        ratio = block.cov[0, 0] / block.month[0, 0]
+        gaps = not np.allclose(block.cov, ratio * block.month, rtol=1e-12, atol=0.0)
+        if gaps:
+            values, root = eigh(block.cov, block.month)
+        else:
+            values, root = np.full(block.mean.size, ratio), _inverse(block.month)
+        at = _adjoining(block.present)
+        volume = 2.0 * float(np.log(np.diag(chol)).sum())
+        return cls(at, block.stage, block.mean, root, values, volume, gaps)
+
+    def at_shock(self, shock: float) -> tuple[np.ndarray, np.ndarray, float]:
+        """The inverse, minus its derivative in the shock, and the log determinant."""
+        scale = 1.0 / (self.ratio + shock)
+        volume = self.volume - float(np.log(scale).sum())
+        if self.gaps:
+            inverse = (self.root * scale) @ self.root.T
+            return inverse, (self.root * scale**2) @ self.root.T, volume
+        inverse = scale[0] * self.root
+        return inverse, scale[0] * inverse, volume
 
 
 class StaticCriterion:
     """The same criterion at gamma = 0, where all years share one vector of expected returns.
 
-    The data then enter through a precision matrix and a vector per pair of stages, summed over
-    years, so an evaluation costs a few matrix products and not one filter step per year.
+    The years then enter through one sum of precision matrices, so an evaluation costs one
+    factorisation and not one filter step per year.
     """
 
     def __init__(self, years: list[Year], cluster: np.ndarray) -> None:
-        n = cluster.size
         self.cluster = cluster
         self.same = cluster[:, None] == cluster[None, :]
-        self.precision = np.zeros((3, 3, n, n))
-        self.score = np.zeros((3, n))
-        self.constant = 0.0
-        for block in years:
-            chol = np.linalg.cholesky(block.cov)
-            inverse = _inverse(block.cov)
-            weighted = inverse @ block.mean
-            self.constant -= 0.5 * (block.mean @ weighted + block.mean.size * LOG_2PI)
-            self.constant -= np.log(np.diag(chol)).sum()
-            for j in np.unique(block.stage):
-                a = block.stage == j
-                self.score[j, block.present[a]] += weighted[a]
-                for k in np.unique(block.stage):
-                    b = block.stage == k
-                    at = np.ix_(block.present[a], block.present[b])
-                    self.precision[j, k][at] += inverse[np.ix_(a, b)]
+        self.years = [_Precision.of(block) for block in years]
 
     def value_and_gradient(self, hyper: Hyper) -> tuple[float, dict[str, float]]:
         if hyper.gamma != 0.0:
             raise ValueError("the static criterion needs gamma = 0")
-        h, n = hyper.loading, self.cluster.size
+        n = self.cluster.size
         omega = prior_covariance(hyper, self.cluster) + hyper.mu_sd**2
-        a = np.einsum("j,k,jkmn->mn", h, h, self.precision, optimize=True)
-        b = h @ self.score
+        a, b, a_slope, b_slope = np.zeros((n, n)), np.zeros(n), np.zeros((n, n)), np.zeros(n)
+        total = d_shock = 0.0
+        parts = []
+        for year in self.years:
+            h = hyper.loading[year.stage]
+            inverse, slope, volume = year.at_shock(hyper.shock)
+            weighted, faded = inverse @ year.mean, slope @ year.mean
+            total -= 0.5 * (year.mean @ weighted + volume + year.mean.size * LOG_2PI)
+            d_shock += 0.5 * (year.mean @ faded - np.sum(1.0 / (year.ratio + hyper.shock)))
+            at = _square(year.at)
+            loads = h[:, None] * h
+            a[at] += loads * inverse
+            a_slope[at] += loads * slope
+            b[year.at] += h * weighted
+            b_slope[year.at] += h * faded
+            parts.append((year, h, inverse, weighted))
         matrix = np.eye(n) + a @ omega
         solved = np.linalg.solve(matrix, np.column_stack([b, a]))
         r, big = solved[:, 0], solved[:, 1:]
-        total = self.constant - 0.5 * np.linalg.slogdet(matrix)[1] + 0.5 * b @ (omega @ r)
+        total += -0.5 * np.linalg.slogdet(matrix)[1] + 0.5 * b @ (omega @ r)
         d_v = 0.5 * (np.outer(r, r) - big)
         mean = omega @ r
         second = omega - omega @ big @ omega + np.outer(mean, mean)
-        d_loading = self.score @ mean
-        d_loading -= np.einsum("k,jkmn,nm->j", h, self.precision, second, optimize=True)
+        d_shock += 0.5 * np.einsum("ij,ij->", a_slope, second) - b_slope @ mean
+        d_loading = np.zeros(3)
+        for year, h, inverse, weighted in parts:
+            own = weighted * mean[year.at]
+            own -= np.einsum("ik,ik->i", inverse, second[_square(year.at)] * h)
+            d_loading += np.bincount(year.stage, own, minlength=3)
         return float(total), {
             "v_common": float(d_v.sum()),
             "v_cluster": float(d_v[self.same].sum()),
             "v_own": float(np.trace(d_v)),
             "haircut_sample": float(-d_loading[1]),
             "haircut_published": float(-d_loading[2]),
+            "shock": float(d_shock),
         }
 
 
-def _state_index(present: np.ndarray) -> slice | np.ndarray:
-    """Position of the anomalies in the state; a slice, which avoids copies, where they adjoin."""
+def _adjoining(present: np.ndarray) -> slice | np.ndarray:
+    """A slice, which avoids copies, where the positions adjoin."""
     if present[-1] - present[0] + 1 == present.size:
-        return slice(int(present[0]) + 1, int(present[-1]) + 2)
-    return 1 + present
+        return slice(int(present[0]), int(present[-1]) + 1)
+    return present
+
+
+def _square(at: slice | np.ndarray) -> tuple:
+    return (at, at) if isinstance(at, slice) else np.ix_(at, at)
+
+
+def _state_index(present: np.ndarray) -> slice | np.ndarray:
+    """Position of the anomalies in the state, whose first element is the level."""
+    return _adjoining(1 + present)
 
 
 def _inverse(matrix: np.ndarray) -> np.ndarray:
@@ -167,7 +238,7 @@ def value_and_gradient(
         at, m = _state_index(block.present), block.present.size
         h = hyper.loading[block.stage]
         cross = np.asfortranarray(h[:, None] * (cov[0] + cov[at]))  # H P
-        chol, info = dpotrf((cross[:, [0]] + cross[:, at]) * h + block.cov, lower=1)
+        chol, info = dpotrf((cross[:, [0]] + cross[:, at]) * h + block.total(hyper), lower=1)
         if info != 0:
             raise np.linalg.LinAlgError("the predictive covariance is not positive definite")
         inverse = dpotri(chol, lower=1)[0]
@@ -193,6 +264,7 @@ def value_and_gradient(
     # With r and N of the state just after a block, going from the last block to the first.
     r, big = np.zeros(n + 1), np.zeros((n + 1, n + 1), order="F")
     d_v, d_gamma, d_loading = np.zeros((n, n), order="F"), 0.0, np.zeros(3)
+    d_shock = 0.0
     for block, (inverse, solved, gain, mean, cov, gap) in zip(years[::-1], tape[::-1], strict=True):
         if gap:
             # Undo the time step: r and N belong to the predicted state of the next block. The
@@ -221,6 +293,8 @@ def value_and_gradient(
         moved -= np.einsum("ij,ji->i", through, cov[:, at])
         d_loading += np.bincount(block.stage, u * (smoothed[0] + smoothed[at]) - moved, minlength=3)
         middle = dgemm(1.0, through, gain, beta=1.0, c=_full(inverse), trans_b=1, overwrite_c=1)
+        # The derivative in the covariance of the disturbance is (u u' - M) / 2.
+        d_shock += 0.5 * (u @ block.month @ u - np.einsum("ij,ij->", middle, block.month))
         middle *= h[:, None] * h
         across = h[:, None] * through
         r[0] += h @ u
@@ -247,6 +321,7 @@ def value_and_gradient(
         "gamma": float(d_gamma),
         "haircut_sample": float(-d_loading[1]),
         "haircut_published": float(-d_loading[2]),
+        "shock": float(d_shock),
     }
     return total, gradient
 
@@ -271,7 +346,7 @@ def _forward(hyper: Hyper, years: list[Year], cluster: np.ndarray) -> float:
         at = _state_index(block.present)
         h = hyper.loading[block.stage]
         cross = np.asfortranarray(h[:, None] * (cov[0] + cov[at]))
-        chol, info = dpotrf((cross[:, [0]] + cross[:, at]) * h + block.cov, lower=1)
+        chol, info = dpotrf((cross[:, [0]] + cross[:, at]) * h + block.total(hyper), lower=1)
         if info != 0:
             raise np.linalg.LinAlgError("the predictive covariance is not positive definite")
         half = dtrsm(1.0, chol, cross, lower=1)

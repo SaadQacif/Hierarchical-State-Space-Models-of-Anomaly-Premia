@@ -1,0 +1,7 @@
+{
+ "PredictorPortsFull.parquet": {
+  "sha256": "76599d94beab94cc8973d8a126e8efbed98ee79f677738c55b2389f17387ba96",
+  "source": "https://huggingface.co/datasets/OpenSourceAP/CrossSection/resolve/Data-Release-2026.10/Portfolios/Full%20Sets%20OP/PredictorPortsFull.parquet",
+  "retrieved": "2027-01-01"
+ }
+}

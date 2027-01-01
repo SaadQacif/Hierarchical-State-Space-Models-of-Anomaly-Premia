@@ -1,10 +1,14 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from scipy.stats import multivariate_normal, norm
 
 from anomdrift.forecast import log_scores, real_time_scores
 from anomdrift.model import Filter, Hyper, run
+from anomdrift.noise import Noise
 from anomdrift.panel import Panel, blocks
+from anomdrift.reference import dense_covariance
 from anomdrift.simulate import Design, block_noise, draw
 
 DESIGN = Design(
@@ -36,6 +40,31 @@ def test_log_scores_match_scipy():
     z = (y - mean) / np.sqrt(np.diag(cov))
     assert inside == np.mean(np.abs(z) <= norm.ppf(0.95))
     assert distance == pytest.approx((y - mean) @ np.linalg.solve(cov, y - mean) / 3)
+
+
+def test_scores_with_yearly_shocks_are_conditional_densities():
+    """Each month given every earlier month, from the covariance of the stacked panel."""
+    panel = simulated(1)
+    hyper = replace(HYPER, shock=0.8)
+    cov = block_noise(DESIGN.cluster, 0.4, 0.05)
+
+    def plain(known):
+        return Noise(cov, np.ones(len(known.year)), 1.0, 1e15)
+
+    scores = real_time_scores(
+        panel, {"shock": lambda *_: hyper}, 1994, 1995, reference="shock", noise_model=plain
+    )["shock"]
+    joint = dense_covariance(hyper, panel, cov)
+    y = panel.y.ravel()
+    seen, month = ~np.isnan(y), np.repeat(np.arange(len(panel.year)), panel.n)
+    for k in (0, 1, 7, 12, 23):
+        t = np.flatnonzero(panel.year == 1994)[0] + k
+        now, past = seen & (month == t), seen & (month < t)
+        gain = np.linalg.solve(joint[np.ix_(past, past)], joint[np.ix_(past, now)]).T
+        mean = gain @ y[past]
+        spread = joint[np.ix_(now, now)] - gain @ joint[np.ix_(past, now)]
+        exact = multivariate_normal(mean, spread).logpdf(y[now]) / now.sum()
+        assert scores[k].joint == pytest.approx(exact, abs=1e-9)
 
 
 def test_only_published_anomalies_are_scored():

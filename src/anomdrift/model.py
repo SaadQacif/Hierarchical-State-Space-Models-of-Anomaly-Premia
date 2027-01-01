@@ -31,6 +31,10 @@ class Hyper:
     With ``walk`` expected returns follow a random walk with yearly variance 2 * gamma * V in
     place of the stationary process. The two agree to first order in gamma over one year, and
     the walk serves as an ablation.
+
+    Each calendar year also has a shock that is common to its months and gone by the next year. Its
+    covariance is ``shock`` * C / 12, where C is the noise covariance of a month. This is what
+    positive autocorrelation of returns within a year adds to the variance of a yearly average.
     """
 
     v_common: float
@@ -41,11 +45,13 @@ class Hyper:
     haircut_published: float = 0.0
     mu_sd: float = 1.0
     walk: bool = False
+    shock: float = 0.0
 
     def __post_init__(self) -> None:
         if not all(np.isfinite(getattr(self, f.name)) for f in fields(self)):
             raise ValueError("hyperparameters must be finite")
-        if min(self.v_common, self.v_cluster, self.v_own, self.gamma) < 0 or self.mu_sd <= 0:
+        variances = (self.v_common, self.v_cluster, self.v_own, self.shock)
+        if min(*variances, self.gamma) < 0 or self.mu_sd <= 0:
             raise ValueError("variances and gamma cannot be negative and mu_sd must be positive")
 
     @property
@@ -69,6 +75,10 @@ class Hyper:
             return 0.0, 2.0 * years
         step = float(np.exp(-self.gamma * years))
         return -years * step, 2.0 * years * step**2
+
+    def shock_covariance(self, noise: np.ndarray) -> np.ndarray:
+        """Covariance of the shock of a year, from the noise covariance of a month."""
+        return self.shock / 12.0 * noise
 
     def static(self) -> Hyper:
         return replace(self, gamma=0.0)
@@ -147,6 +157,8 @@ class Filter:
 
     def update(self, block: Block) -> float:
         """Condition on a block and return the log density of its average."""
+        if self.hyper.shock > 0.0:
+            raise ValueError("months of one year share a shock: condition on the yearly average")
         own = self.noise[np.ix_(block.present, block.present)] / block.precision
         return self.condition(block.present, block.stage, block.mean, own)
 

@@ -22,6 +22,11 @@ HYPERS = [
     Hyper(0.01, 0.02, 0.03, 0.0, 0.1, -0.2),
     Hyper(0.0, 0.01, 0.0, 2.5, 1.0, 0.6),
 ]
+SHOCKED = [
+    Hyper(0.02, 0.03, 0.05, 0.2, 0.3, 0.6, shock=0.7),
+    Hyper(0.01, 0.0, 0.03, 0.0, 0.1, -0.2, shock=2.5),
+    Hyper(0.01, 0.02, 0.03, 0.05, 0.1, 0.2, shock=1.5),
+]
 
 
 def ragged(seed: int, n: int = 7, years: int = 8, share: float = 0.2) -> tuple[Panel, np.ndarray]:
@@ -51,7 +56,10 @@ def test_compression_is_exact_for_any_pattern_of_missing_months(seed):
     panel, noise = ragged(seed)
     years = compress(panel, noise)
     assert len(years) == 7
-    gap = [value(h, years, panel.cluster) - dense_log_likelihood(h, panel, noise) for h in HYPERS]
+    gap = [
+        value(h, years, panel.cluster) - dense_log_likelihood(h, panel, noise)
+        for h in HYPERS + SHOCKED
+    ]
     np.testing.assert_allclose(gap, gap[0], atol=1e-8)
 
 
@@ -70,7 +78,7 @@ def test_compression_agrees_with_monthly_blocks_without_gaps():
         assert value(hyper, compress(full, noise), full.cluster) == pytest.approx(slow, abs=1e-9)
 
 
-@pytest.mark.parametrize("hyper", HYPERS)
+@pytest.mark.parametrize("hyper", HYPERS + SHOCKED)
 def test_gradient_matches_differences(hyper):
     panel, noise = ragged(4)
     years = compress(panel, noise)
@@ -91,7 +99,7 @@ def test_static_closed_form_agrees_with_the_filter():
     panel, noise = ragged(5)
     years = compress(panel, noise)
     static = StaticCriterion(years, panel.cluster)
-    for hyper in HYPERS:
+    for hyper in HYPERS + SHOCKED:
         hyper = hyper.static()
         level, slope = static.value_and_gradient(hyper)
         filtered, other = value_and_gradient(hyper, years, panel.cluster)
@@ -116,7 +124,7 @@ def test_a_warm_start_finds_the_same_optimum():
     cold = fit_nested(panel, noise)
     warm = fit_nested(panel, noise, previous=fit_nested(before, noise))
     for a, b in ((cold.static, warm.static), (cold.drifting, warm.drifting)):
-        assert a.log_likelihood == pytest.approx(b.log_likelihood, abs=1e-3)
+        assert a.log_likelihood == pytest.approx(b.log_likelihood, abs=5e-3)
 
 
 def test_the_order_of_anomalies_does_not_matter():

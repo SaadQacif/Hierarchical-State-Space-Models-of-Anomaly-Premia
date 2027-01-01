@@ -81,7 +81,7 @@ def test_discoveries_agree_with_scipy(known):
 def test_static_shrinkage_is_the_closed_form(known):
     """Posterior mean from the summed precision, without a filter."""
     part, noise = known
-    hyper = fit_static(part, noise.cov, variant=Variant(haircut=False)).hyper
+    hyper = fit_static(part, noise.cov, variant=Variant(haircut=False, shock=False)).hyper
     assert hyper.haircut_published == 0.0
     precision, score = np.zeros((part.n, part.n)), np.zeros(part.n)
     for t in range(len(part.year)):
@@ -91,7 +91,8 @@ def test_static_shrinkage_is_the_closed_form(known):
         score[s] += inverse @ part.y[t, s]
     omega = prior_covariance(hyper, part.cluster) + 1.0
     exact = np.linalg.solve(np.linalg.inv(omega) + precision, score)
-    np.testing.assert_allclose(static_plain(1990, part, noise), exact, atol=1e-9)
+    found = static_plain(1990, part, noise, shock=False)
+    np.testing.assert_allclose(found, exact, atol=1e-9)
 
 
 def test_forecast_of_a_drifting_model_is_the_conditional_mean():
@@ -126,7 +127,8 @@ def test_discounting_fades_to_static_and_to_the_recent_past():
     part = strong.known_at(1990)
     noise = estimate_noise(part)
     part = part.weighted(noise.weight)
-    slow, static = discounted(1e6)(1990, part, noise), static_plain(1990, part, noise)
+    slow = discounted(1e6)(1990, part, noise)
+    static = static_plain(1990, part, noise, shock=False)
     np.testing.assert_allclose(slow, static, atol=1e-4)
     recent = np.nanmean(part.y[part.year >= 1988], axis=0)
     fast = discounted(1.0)(1990, part, noise)
