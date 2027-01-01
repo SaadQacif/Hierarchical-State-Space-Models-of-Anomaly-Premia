@@ -65,6 +65,8 @@ Static shrinkage averaged over the date of one common break has an error of 0.13
 
 These were not planned. The ratio of the yearly terms is positive in nine of eleven years and slightly negative in 2020 and 2021. When any single year is left out, the slope lies between 0.48 and 0.70 and the $`p`$-value stays below 0.007.
 
+The January revisions can be split into their average over anomalies and the deviations from it. In the holdout the static model expected 0.109 on average and the drifting model 0.061, and 0.063 was realised. The common part of the revisions has an unweighted slope of 1.02 with a one-sided $`p`$-value of 0.06, and the cross-sectional part a slope of 0.58 with a $`p`$-value of 0.0003. The evidence is therefore not only that premia declined together. The script is `scripts/forecast_paths.py`, and its result for 1990 to 2025 is in `results/paths.json`.
+
 ## Interpretation
 
 The reading fixed in advance for this outcome is that the revisions of the drifting model predict part of the static model's errors out of sample. This is evidence about forecasts. Drift in expected returns would produce it, and so could a single break, a haircut of the wrong form or priced risk that changes slowly. The test rests on eleven yearly averages, and its validity for forecasts that learn from an expanding sample is supported by simulation and not by a theorem. The returns are before trading costs, and nothing here is a tradable profit.
