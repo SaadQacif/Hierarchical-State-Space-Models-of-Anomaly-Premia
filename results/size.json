@@ -1,0 +1,254 @@
+{
+ "estimated, random": {
+  "label": "estimated anew, random months",
+  "slope": 0.0,
+  "slope_se": null,
+  "panels": 20,
+  "differ": 7,
+  "converged": true,
+  "H1": [
+   0.05,
+   0.0012650894979498038,
+   0.24873276277202777
+  ],
+  "H2": [
+   0.0,
+   0.0,
+   0.1684334709830853
+  ],
+  "covers": [
+   0.9,
+   0.6830172859809177,
+   0.9876514728297052
+  ],
+  "largest_slope": 3.806433529170678,
+  "as_strong_as_the_holdout": [
+   0.0,
+   0.0,
+   0.1684334709830853
+  ],
+  "slope_as_large_as_in_the_holdout": [
+   0.05,
+   0.0012650894979498038,
+   0.24873276277202777
+  ],
+  "largest_rate": 0.0005910700305193203,
+  "largest_likelihood_ratio": 0.6527938787562562
+ },
+ "estimated, moving": {
+  "label": "estimated anew, moving conditions",
+  "slope": 0.0,
+  "slope_se": null,
+  "panels": 20,
+  "differ": 11,
+  "converged": true,
+  "H1": [
+   0.0,
+   0.0,
+   0.1684334709830853
+  ],
+  "H2": [
+   0.0,
+   0.0,
+   0.1684334709830853
+  ],
+  "covers": [
+   1.0,
+   0.8315665290169146,
+   1.0
+  ],
+  "largest_slope": 16.503133331258677,
+  "as_strong_as_the_holdout": [
+   0.0,
+   0.0,
+   0.1684334709830853
+  ],
+  "slope_as_large_as_in_the_holdout": [
+   0.0,
+   0.0,
+   0.1684334709830853
+  ],
+  "largest_rate": 0.0007888803890512853,
+  "largest_likelihood_ratio": 0.7456751082472692
+ },
+ "held, model noise": {
+  "label": "held, noise of the model",
+  "slope": 0.006014084142206513,
+  "slope_se": 0.009084322139120509,
+  "panels": 200,
+  "differ": 200,
+  "converged": true,
+  "H1": [
+   0.025,
+   0.008166166190842513,
+   0.05737435112684586
+  ],
+  "H2": [
+   0.0,
+   0.0,
+   0.01827534035513624
+  ],
+  "covers": [
+   0.955,
+   0.916297311924146,
+   0.9792195777729956
+  ],
+  "largest_slope": 0.31859032864032394,
+  "as_strong_as_the_holdout": [
+   0.01,
+   0.0012133490137360304,
+   0.035654668397239776
+  ],
+  "slope_as_large_as_in_the_holdout": [
+   0.0,
+   0.0,
+   0.01827534035513624
+  ],
+  "largest_rate": null,
+  "largest_likelihood_ratio": 0.0
+ },
+ "held, random months": {
+  "label": "held, random months",
+  "slope": 0.015524552148447685,
+  "slope_se": 0.008015894602164224,
+  "panels": 200,
+  "differ": 200,
+  "converged": true,
+  "H1": [
+   0.035,
+   0.014185525898419246,
+   0.0707809983509772
+  ],
+  "H2": [
+   0.0,
+   0.0,
+   0.01827534035513624
+  ],
+  "covers": [
+   0.94,
+   0.8975381686916755,
+   0.9686160461065165
+  ],
+  "largest_slope": 0.30463154002639325,
+  "as_strong_as_the_holdout": [
+   0.0,
+   0.0,
+   0.01827534035513624
+  ],
+  "slope_as_large_as_in_the_holdout": [
+   0.0,
+   0.0,
+   0.01827534035513624
+  ],
+  "largest_rate": null,
+  "largest_likelihood_ratio": 0.0
+ },
+ "held, moving conditions": {
+  "label": "held, moving conditions",
+  "slope": 0.10825269503944963,
+  "slope_se": 0.009271586579753865,
+  "panels": 200,
+  "differ": 200,
+  "converged": true,
+  "H1": [
+   0.09,
+   0.05421425445609636,
+   0.13850820847382211
+  ],
+  "H2": [
+   0.0,
+   0.0,
+   0.01827534035513624
+  ],
+  "covers": [
+   0.955,
+   0.916297311924146,
+   0.9792195777729956
+  ],
+  "largest_slope": 0.4662579831074643,
+  "as_strong_as_the_holdout": [
+   0.015,
+   0.003104107621553509,
+   0.0432082819177126
+  ],
+  "slope_as_large_as_in_the_holdout": [
+   0.0,
+   0.0,
+   0.01827534035513624
+  ],
+  "largest_rate": null,
+  "largest_likelihood_ratio": 0.0
+ },
+ "held, model noise, drift": {
+  "label": "held, drift, noise of the model",
+  "slope": 1.0068322252337845,
+  "slope_se": 0.004649102648020534,
+  "panels": 200,
+  "differ": 200,
+  "converged": true,
+  "H1": [
+   1.0,
+   0.9817246596448638,
+   1.0
+  ],
+  "H2": [
+   1.0,
+   0.9817246596448638,
+   1.0
+  ],
+  "covers": [
+   0.965,
+   0.9292190016490228,
+   0.9858144741015807
+  ],
+  "largest_slope": 1.1908154353838147,
+  "as_strong_as_the_holdout": [
+   1.0,
+   0.9817246596448638,
+   1.0
+  ],
+  "slope_as_large_as_in_the_holdout": [
+   1.0,
+   0.9817246596448638,
+   1.0
+  ],
+  "largest_rate": null,
+  "largest_likelihood_ratio": 0.0
+ },
+ "held, random months, drift": {
+  "label": "held, drift, random months",
+  "slope": 1.0325030475324726,
+  "slope_se": 0.0037864307694501216,
+  "panels": 200,
+  "differ": 200,
+  "converged": true,
+  "H1": [
+   1.0,
+   0.9817246596448638,
+   1.0
+  ],
+  "H2": [
+   1.0,
+   0.9817246596448638,
+   1.0
+  ],
+  "covers": [
+   0.96,
+   0.9227080317739839,
+   0.9825751910055194
+  ],
+  "largest_slope": 1.1516290285187005,
+  "as_strong_as_the_holdout": [
+   1.0,
+   0.9817246596448638,
+   1.0
+  ],
+  "slope_as_large_as_in_the_holdout": [
+   1.0,
+   0.9817246596448638,
+   1.0
+  ],
+  "largest_rate": null,
+  "largest_likelihood_ratio": 0.0
+ }
+}
