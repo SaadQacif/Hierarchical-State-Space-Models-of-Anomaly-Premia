@@ -61,15 +61,35 @@ The seven versions that share the noise estimate of the study have slopes from 0
 
 Static shrinkage averaged over the date of one common break has an error of 0.1301, close to the drifting model. Abrupt change is not ruled out.
 
-## Exploratory remarks
+## Exploratory analyses
 
-These were not planned. The ratio of the yearly terms is positive in nine of eleven years and slightly negative in 2020 and 2021. When any single year is left out, the slope lies between 0.48 and 0.70 and the $`p`$-value stays below 0.007.
+These were not planned. They were made after the result was known, test nothing that was registered and change no verdict.
 
-The January revisions can be split into their average over anomalies and the deviations from it. In the holdout the static model expected 0.109 on average and the drifting model 0.061, and 0.063 was realised. The common part of the revisions has an unweighted slope of 1.02 with a one-sided $`p`$-value of 0.06, and the cross-sectional part a slope of 0.58 with a $`p`$-value of 0.0003. The evidence is therefore not only that premia declined together. The script is `scripts/forecast_paths.py`, and its result for 1990 to 2025 is in `results/paths.json`.
+**Single years.** The ratio of the yearly terms is positive in nine of eleven years and slightly negative in 2020 and 2021. When any single year is left out, the slope lies between 0.48 and 0.70 and the $`p`$-value stays below 0.007.
+
+**Signs.** The sign test of Proposition 12 in `docs/theory.md` is exact for any way in which the forecasts learn, given errors that are symmetric around the static forecast. Revision and error agree in sign in 86 of 132 months, with a one-sided $`p`$-value of 0.0003. The revision of 1 January agrees with the error of the yearly average in 9 of 11 years, with a $`p`$-value of 0.033. `scripts/sign_test.py` computes both.
+
+**Drift and re-estimated parameters.** The two models are fitted separately, so a revision contains the effect of drift and that of variances, haircuts and a yearly shock that differ between the fits. A third forecast takes the parameters of the drifting fit with the rate set to zero. The step from the static forecast to it is due to the parameters, and the step from it to the drifting forecast is due to drift alone.
+
+| Period | Slope, drift alone | 95 percent set | Slope, parameters alone | 95 percent set |
+|---|---|---|---|---|
+| 1990 to 2009 | 0.77 | 0.49 to 1.09 | -0.76 | -2.14 to 1.37 |
+| 2010 to 2014 | 0.68 | 0.46 to 0.89 | -0.17 | -0.79 to 0.42 |
+| 2015 to 2025 | 0.72 | 0.46 to 1.00 | -1.09 | -1.82 to -0.36 |
+
+Drift alone contributes more than the whole of the sum of products of revision and error, 126 percent in the holdout, and the parameters take the rest away. The predictive content of the revisions is thus due to drift within the model. `scripts/revision_parts.py` computes the split.
+
+**Common and cross-sectional part.** The January revisions can be split into their average over anomalies and the deviations from it. In the holdout the static model expected 0.109 on average and the drifting model 0.061, and 0.063 was realised. The common part of the revisions has an unweighted slope of 1.02 with a one-sided $`p`$-value of 0.06, and the cross-sectional part a slope of 0.58 with a $`p`$-value of 0.0003. The evidence is therefore not only that premia declined together. The script is `scripts/forecast_paths.py`, and its result for 1990 to 2025 is in `results/paths.json`.
+
+## Reproduction by a second program
+
+`replication/replicate.py` shares no code with the package. It reads the published files, scales the returns, selects the anomalies, estimates the noise with its specific share, and forms the forecasts from one Gaussian vector of all yearly averages without a filter. It takes the hyperparameters from the stored result and checks them: the dense likelihood gives the stored likelihood ratio in every January, and for 2015 no parameter can be moved by two percent without lowering it. The specific share is the same in all eleven years. The terms of the slope agree in every month to $`2\times10^{-9}`$ and the yearly errors to $`3\times10^{-13}`$, and the slope is 0.5831568 in both programs. The record is `results/replication.json`. Both programs were written for this study, so this is a check of the computation and not a replication by others.
+
+The frozen commit was also run again from a fresh clone with the locked versions in a new environment. The result and the monthly scores are identical in every digit, and only the time of the start differs. The returns file was the one already on disk, which matches the digest that the publisher gives.
 
 ## Interpretation
 
-The reading fixed in advance for this outcome is that the revisions of the drifting model predict part of the static model's errors out of sample. This is evidence about forecasts. Drift in expected returns would produce it, and so could a single break, a haircut of the wrong form or priced risk that changes slowly. The test rests on eleven yearly averages, and its validity for forecasts that learn from an expanding sample is supported by simulation and not by a theorem. The returns are before trading costs, and nothing here is a tradable profit.
+The reading fixed in advance for this outcome is that the revisions of the drifting model predict part of the static model's errors out of sample. This is evidence about forecasts. In panels without drift whose correlations move as in the returns, the slope is 0.11 and H1 is supported in 9 percent of the cases, so a small part of such information need not come from drift. Against a slope of 0.11 the holdout has a $`p`$-value of 0.008. Slowly varying expected returns would produce it, and so could a single break, a haircut of the wrong form or priced risk that changes slowly. The test rests on eleven yearly averages. Proposition 13 of `docs/theory.md` gives the condition under which it is valid for forecasts that learn from an expanding sample, which holds approximately here, and `docs/calibration_study.md` measures its size for the frozen model. The returns are before trading costs, and nothing here is a tradable profit.
 
 ## Reproduction
 

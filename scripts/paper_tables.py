@@ -9,6 +9,7 @@ from scipy.stats import ttest_1samp
 from anomdrift.processes import PROCESSES
 
 OUT = Path("paper/tables")
+APPENDIX = ("yearly", "calibrated", "processes_tests", "processes_scores")
 SHORT = {
     "breaks": "one break, 40 percent of series",
     "regimes": "common premium with two levels",
@@ -18,9 +19,10 @@ SHORT = {
 
 
 def table(name: str, columns: str, head: list[str], rows: list[list[str]], caption: str) -> None:
+    at = "!ht" if name in APPENDIX else "t"
     lines = [
         "% written by scripts/paper_tables.py",
-        r"\begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{3.5pt}",
+        rf"\begin{{table}}[{at}]\centering\footnotesize\setlength{{\tabcolsep}}{{3.5pt}}",
         rf"\caption{{{caption}}}\label{{tab:{name}}}",
         rf"\begin{{tabular}}{{{columns}}}\toprule",
         " & ".join(head) + r" \\ \midrule",
@@ -91,7 +93,9 @@ def processes() -> None:
         cells += [f"{r['drift_distance'][0]:.2f}"]
         scores.append([label, *(c.replace("-", "$-$") for c in cells)])
     panels = {record[name]["panels"] for name in PROCESSES}
-    count = f"{panels.pop()} panels per process, Monte Carlo standard errors in parentheses."
+    count = (
+        f"{panels.pop()} panels planned per process, Monte Carlo standard errors in parentheses."
+    )
     head = ["Process", "Slope", "H1", "H2", "Coverage", "Bounded", "H4"]
     table(
         "processes_tests",
@@ -273,6 +277,88 @@ def parts() -> None:
     )
 
 
+def signed(value: float, digits: int = 2) -> str:
+    return f"{value:.{digits}f}".replace("-", "$-$")
+
+
+def split() -> None:
+    rows = []
+    for name, label in PERIODS.items():
+        r = load("revision_parts")[name]
+        for step, text in (
+            ("all", "revision of the study"),
+            ("drift alone", "drift, parameters held"),
+            ("parameters alone", "parameters, no drift"),
+        ):
+            part = {"drift alone": "drift", "parameters alone": "parameters"}.get(step)
+            share = r["share of the product"][part] if part else 1.0
+            first = label.replace(r"\textbf{", "").rstrip("}") if step == "all" else ""
+            cells = [signed(r[step]["slope"]), interval(r[step]["set"])]
+            cells += [f"{r[step]['p_above_zero']:.4f}", signed(100 * share, 0)]
+            rows.append([first, text, *cells])
+    table(
+        "split",
+        "llrlrr",
+        ["Forecasts for", "Step", "Slope", r"95\% set", r"$p$, $\beta\le0$", "Share"],
+        rows,
+        "Exploratory split of the revision into the step due to re-estimated parameters and the "
+        "step due to drift. Each slope refers to the error of the forecast from which the step is "
+        "taken. The share is the part, in percent, that a step contributes to the sum of products "
+        "of revision and error.",
+    )
+
+
+def noise() -> None:
+    names = {
+        "as in the study": "shocks and specific share (study)",
+        "no specific share": "shocks, no specific share",
+        "neither shocks nor share": "neither",
+        "uncorrelated noise": "uncorrelated across anomalies",
+    }
+    found = [load(f"ablations_{p}") for p in PERIODS]
+    rows = []
+    for key, label in names.items():
+        cells = [f"{list(d[key]['gamma'].values())[-1]:.3f}" for d in found]
+        cells += [f"{d[key]['distance']:.2f}" for d in found]
+        cells += [signed(d[key]["slope"]) for d in found]
+        rows.append([label, *cells])
+    ends = ["2009", "2014", "2025"]
+    spans = [r"\multicolumn{3}{c}{" + t + "}" for t in ("Rate", "Distance", "Slope")]
+    table(
+        "noise",
+        "lrrrrrrrrr",
+        [" & ".join(["", *spans]) + r" \\ Description of the noise", *ends, *ends, *ends],
+        rows,
+        "The model under four descriptions of the noise, for the periods ending in 2009, 2014 and "
+        "2025. The first three columns are the estimated rate of drift in the last January of the "
+        "period, the next three the scaled squared distance of returns from the drifting "
+        "forecast, one if calibrated, and the last three the slope.",
+    )
+
+
+def size() -> None:
+    record = load("size")
+    rows = []
+    for r in record.values():
+        cells = [f"{r['panels']:,}", f"{r['differ']:,}", signed(r["slope"])]
+        k, low, high = (100 * v for v in r["H1"])
+        cells += [f"{k:.1f} ({low:.1f}, {high:.1f})", f"{100 * r['H2'][0]:.1f}"]
+        covers = r["covers"]
+        cells.append(f"{100 * covers[0]:.1f} ({100 * covers[1]:.1f}, {100 * covers[2]:.1f})")
+        rows.append([r["label"], *cells])
+    table(
+        "size",
+        "lrrrrrr",
+        ["World", "Panels", "Revised", "Slope", "H1", "H2", "Coverage"],
+        rows,
+        "The tests with the frozen model, with parameters estimated anew each January or held at "
+        "the fit to returns up to 2009. Revised is the number of panels in which the two forecasts "
+        "differ at all, and the slope is the population value. The next columns are percentages of "
+        "panels in which H1 and H2 are supported and in which the 95 percent set contains that "
+        "slope, with exact 95 percent intervals. Without drift the nominal rate of H1 is 2.5.",
+    )
+
+
 HS = ("H1", "H2", "H4")
 
 if __name__ == "__main__":
@@ -286,3 +372,6 @@ if __name__ == "__main__":
     calibrated()
     yearly()
     parts()
+    split()
+    noise()
+    size()

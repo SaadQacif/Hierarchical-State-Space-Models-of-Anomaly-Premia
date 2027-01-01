@@ -6,9 +6,9 @@ The model is a hierarchical state-space model for volatility-scaled long-short r
 
 The design has been settled on forecasts for 1990 to 2009, which are reported in [docs/development_study.md](docs/development_study.md). The validation period, 2010 to 2014, was then run once and is reported in [docs/validation_study.md](docs/validation_study.md). The months from 2015 to 2025 were the holdout. They were evaluated once, after the design had been frozen, and the result is in [docs/holdout_study.md](docs/holdout_study.md).
 
-The primary hypothesis is supported. The revisions made by the drifting model predict part of the errors of the static model, with a slope of 0.58 and a 95 percent confidence set from 0.21 to 1.00 ($`p = 0.003`$), where zero means no information and one means revisions of the right size. The development and validation periods gave 0.69 and 0.62. Whether using the revisions in full improves accuracy is not decided. The mean squared error of a yearly forecast is 2.2 percent lower than with constant expected returns, which is not significant. The finding is conditional on a noise covariance that accounts for near-duplicate anomalies.
+The primary hypothesis is supported. The revisions made by the drifting model predict part of the errors of the static model, with a slope of 0.58 and a 95 percent confidence set from 0.21 to 1.00 ($`p = 0.003`$), where zero means no information and one means revisions of the right size. The development and validation periods gave 0.69 and 0.62. Whether using the revisions in full improves accuracy is not decided. The mean squared error of a yearly forecast is 2.2 percent lower than with constant expected returns, which is not significant. The finding is conditional on a noise covariance that accounts for near-duplicate anomalies. Without that step the estimated rate of drift is more than ten times as high and the revisions carry no information, so apparent variation of expected returns can be an artefact of a misspecified covariance. Correlations that move through time can also produce a slope of about 0.1 without any drift, which the result exceeds ($`p = 0.008`$).
 
-The paper is in [paper/main.pdf](paper/main.pdf). The design is in [PREREGISTRATION.md](PREREGISTRATION.md), version 1.0. The derivations are in [docs/theory.md](docs/theory.md). The synthetic results are in [docs/simulation_study.md](docs/simulation_study.md) for seventeen processes and in [docs/inference_study.md](docs/inference_study.md) for the test. [docs/literature.md](docs/literature.md) compares the study with earlier work. [AUDIT.md](AUDIT.md) records each known deficiency with its correction and its evidence, and holds the work plan.
+The paper is in [paper/main.pdf](paper/main.pdf). The design is in [PREREGISTRATION.md](PREREGISTRATION.md), version 1.0. The derivations are in [docs/theory.md](docs/theory.md). The synthetic results are in [docs/simulation_study.md](docs/simulation_study.md) for seventeen processes, in [docs/inference_study.md](docs/inference_study.md) for the test and in [docs/calibration_study.md](docs/calibration_study.md) for the size of the frozen model. A second program in `replication` shares no code with the package and reproduces the holdout from the published files. [docs/literature.md](docs/literature.md) compares the study with earlier work. [AUDIT.md](AUDIT.md) records each known deficiency with its correction and its evidence, and holds the work plan.
 
 ## Running it
 
@@ -25,6 +25,10 @@ python scripts/run_drift_test.py
 python scripts/check_readiness.py
 python scripts/run_study.py holdout
 python scripts/run_ablations.py holdout
+make exploratory
+make size
+make replication
+make verify
 make paper
 python scripts/process_study.py --panels 200
 python scripts/process_report.py

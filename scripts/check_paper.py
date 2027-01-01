@@ -13,6 +13,15 @@ from pathlib import Path
 import numpy as np
 from scipy.stats import ttest_1samp
 
+DRIFTLESS = ("constant", "common_shocks", "own_tails", "correlation", "volatility", "missing")
+
+HELD = ("held, model noise", "held, random months", "held, moving conditions")
+
+
+def hold_scores() -> list[dict]:
+    with Path("results/holdout_scores.csv").open() as file:
+        return list(csv.DictReader(file))
+
 
 def load(name: str) -> dict:
     return json.loads(Path(f"results/{name}.json").read_text())
@@ -26,6 +35,30 @@ def claims() -> list[str]:
     gain = {k: 100 * (1 - error["drift"] / error[k]) for k in ("static", "zero")}
     low, high = first["set"][0]
     null = np.array(drift["null"])
+    signs, parts = load("sign_test")["holdout"], load("revision_parts")
+    alone = parts["holdout"]["drift alone"]
+    with Path("results/processes_panels.csv").open() as file:
+        panel_rows = list(csv.DictReader(file))
+    rows = len(panel_rows)
+    quiet = [r for r in panel_rows if r["process"] in DRIFTLESS]
+    false = sum(float(r["h1"]) > 0 for r in quiet)
+    assert signs["years, january revision"]["positive"] == 9
+    size = load("size")
+    held, still = size["held, moving conditions"], size["held, model noise"]
+    monthly = [r for r in hold_scores() if r["model"] == "drift"]
+    when = np.array([r["year"] for r in monthly])
+    terms = np.array([float(r["cross"]) * float(r["count"]) for r in monthly])
+    squares = np.array([float(r["square"]) * float(r["count"]) for r in monthly])
+    gap = terms - held["slope"] * squares
+    against = [gap[when == y].mean() for y in np.unique(when)]
+    p_against = ttest_1samp(against, 0.0, alternative="greater").pvalue
+    assert all(p["parameters alone"]["slope"] < 0 for p in parts.values())
+    assert (
+        0.15
+        < -parts["holdout"]["share of the product"]["parameters"]
+        / parts["holdout"]["share of the product"]["drift"]
+        < 0.25
+    )
     years = [r for r in paths.values() if r["period"] == "holdout"]
     a, b = (np.array([r[k] for r in years]) for k in "ab")
     left_out = [(np.delete(a, k), np.delete(b, k)) for k in range(len(a))]
@@ -40,8 +73,7 @@ def claims() -> list[str]:
         for model in ("static", "drifting")
         for part in ("sample", "published")
     ]
-    with Path("results/holdout_scores.csv").open() as file:
-        scores = [r for r in csv.DictReader(file) if r["model"] == "drift" and r["year"] == "2020"]
+    scores = [r for r in hold_scores() if r["model"] == "drift" and r["year"] == "2020"]
     count = np.array([float(r["count"]) for r in scores])
     inside_2020 = float(np.average([float(r["inside"]) for r in scores], weights=count))
     common = {k: np.array([r[f"common_{k}"] for r in years]) for k in ("product", "square")}
@@ -88,7 +120,7 @@ def claims() -> list[str]:
         f"has an error of {break_error:.2f}",
         f"close to the {100 * error['drift']:.2f} of the drifting model",
         f"rate in 2025 is {no_share['gamma']['2025']:.2f}",
-        f"the slope is ${no_share['slope']:.2f}$",
+        f"slope in the holdout is ${no_share['slope']:.2f}$",
         f"forecast is {no_share['distance']:.2f} in units of the predictive covariance, against "
         f"{versions['as in the study']['distance']:.2f} with it",
         f"expected {mean['static']:.3f} on average and the drifting model {mean['drift']:.3f}, and "
@@ -96,7 +128,24 @@ def claims() -> list[str]:
         f"with a $p$-value of "
         f"{ttest_1samp(common['product'], 0.0, alternative='greater').pvalue:.2f} since",
         f"has a slope of {cross['product'].sum() / cross['square'].sum():.2f} and a $p$-value",
-        f"is supported in {100 * made['driftless']['h1'][0]:.1f} percent of 900 panels",
+        f"H1 is supported in {false} of {len(quiet)} panels, or {100 * false / len(quiet):.1f} "
+        f"percent",
+        f"Of 2,550 panels {rows:,} were completed",
+        f"H1 is supported in {100 * still['H1'][0]:.1f} percent of the panels without drift",
+        f"H1 is then supported in {100 * held['H1'][0]:.1f} percent of the panels",
+        f"the population slope is {held['slope']:.2f} and not zero",
+        f"The largest slope in the 600 panels without drift and with held parameters is "
+        f"{max(r['largest_slope'] for k, r in size.items() if k in HELD):.2f}",
+        f"a one-sided $p$-value of {p_against:.3f}.",
+        f"never exceeds {max(r['largest_rate'] or 0 for r in size.values()):.4f} in the new "
+        f"panels, against {min(rate.values()):.3f} or more in the returns",
+        f"in {signs['all']['positive']} of {signs['all']['months']} months, with a one-sided "
+        f"$p$-value of {signs['all']['p']:.4f}",
+        f"with a $p$-value of {signs['years, january revision']['p']:.3f}",
+        f"permitting drift gives a slope of {alone['slope']:.2f} in the holdout with a set from "
+        f"{alone['set'][0][0]:.2f} to {alone['set'][0][1]:.2f}, and "
+        f"{parts['development']['drift alone']['slope']:.2f} and "
+        f"{parts['validation']['drift alone']['slope']:.2f} in the two earlier periods",
         f"gives a slope of {made['gradual']['slope']:.2f} and leads H4 to reject in "
         f"{100 * made['gradual']['h4']:.0f} percent",
         f"In 2020 only {100 * inside_2020:.0f} percent of returns lie in their 90 percent "

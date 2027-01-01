@@ -1,8 +1,8 @@
 # Technical audit
 
-This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. Findings 1 to 20 rest on synthetic panels. Findings 21 to 23 come from returns up to December 2009, and the validation period, 2010 to 2014, was then run once without a change to the specification. The holdout was opened once, after the freeze.
+This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. Findings 1 to 20 rest on synthetic panels. Findings 21 to 23 come from returns up to December 2009, and the validation period, 2010 to 2014, was then run once without a change to the specification. The holdout was opened once, after the freeze. Findings 24 to 28 were added afterwards and leave the registered results as they are.
 
-Last updated on 1 January 2027, after the holdout run.
+Last updated on 1 January 2027, after a review of the repository and the paper that followed the holdout run.
 
 ## Summary
 
@@ -22,7 +22,7 @@ Last updated on 1 January 2027, after the holdout run.
 | 12 | Static model not guaranteed to be nested in the numerical optimum | medium | corrected |
 | 13 | No control of error across the four hypotheses | medium | corrected |
 | 14 | No independent check of the filter at full size | low | corrected |
-| 15 | Validity of the test under adaptive forecasts | medium | open, supported by simulation |
+| 15 | Validity of the test under adaptive forecasts | medium | condition proved, exact test added, remaining error measured |
 | 16 | A search that starts at an optimum reported as not converged | low | corrected |
 | 17 | Too few synthetic panels to certify size, and none from a wrong model | medium | corrected |
 | 18 | Hyperparameters not estimated again each January in the simulations | medium | corrected |
@@ -31,6 +31,11 @@ Last updated on 1 January 2027, after the holdout run.
 | 21 | Excess variance of yearly averages read as drift | high | corrected, size measured |
 | 22 | Variance of near-duplicate anomalies understated | high | corrected, calibration measured |
 | 23 | Power measured with a noise structure set by hand | medium | measured again on the structure of the returns |
+| 24 | Size measured mainly with an earlier specification | medium | measured with the frozen model |
+| 25 | Revisions attributed to drift although other parameters are estimated separately | medium | corrected, effects separated |
+| 26 | Lock file and development result frozen but not enforced | low | corrected |
+| 27 | Holdout computed by one program only | low | reproduced by a second one |
+| 28 | Noise covariance belongs to the next to last weights | low | effect measured, source left as frozen |
 
 ## Findings
 
@@ -86,9 +91,9 @@ Evidence: the rejection tests in `tests/test_numerics.py` and `tests/test_model.
 
 ### 8. Information about drift
 
-The statement that information grows as $`A^4`$ was given for known parameters and without the regime in which its constant holds. Proposition 5 now has the exact information for any number of years, and the efficient information when signal variances and means are unknown. The law with constant $`1/45`$ needs the signal accumulated over the history to dominate the noise in the modes that matter, and it describes a neighbourhood of zero of order $`A^{-2}`$. Not knowing the level and the variance costs only lower-order information.
+The statement that information grows as $`A^4`$ was given for known parameters and without the regime in which its constant holds. Proposition 5 now has the exact information for any number of years and separates two notions that are easily confused. The efficient information after eliminating unknown means equals that with known means, because mean and covariance scores of a Gaussian vector are uncorrelated. The information in contrasts that set the level of each series aside, as restricted likelihood does, is smaller. The law with constant $`1/45`$ needs the signal accumulated over the history to dominate the noise in the modes that matter, and it describes a neighbourhood of zero of order $`A^{-2}`$. Not knowing the variance, or using contrasts only, costs information of lower order.
 
-Evidence: `test_drift_information_matches_its_matrix_definition` compares the closed forms with traces and Schur complements computed numerically, and `test_unknown_level_and_variance_cost_only_lower_order_information` checks the order.
+Evidence: `test_drift_information_matches_its_matrix_definition` compares the closed forms with traces and Schur complements computed numerically, `test_information_with_unknown_means_is_the_efficient_one` inverts the full information matrix for rate, variance and mean, and `test_unknown_level_and_variance_cost_only_lower_order_information` checks the order. The option `free_mean` of `drift_information` in `src/anomdrift/theory.py` returns the information in the contrasts. Its description there keeps the wording of the frozen source, which is not edited.
 
 ### 9. Market-wide variance
 
@@ -126,7 +131,11 @@ Evidence: `test_likelihood_equals_the_dense_gaussian_density`, `test_three_imple
 
 ### 15. Validity under adaptive forecasts
 
-No theorem found so far covers forecasts that learn from an expanding sample with 132 evaluation months. Giacomini and White (2006) need a limited window. The test's validity here is a conjecture supported by the simulations of finding 2, in which hyperparameters are fixed, and by the full study in `docs/simulation_study.md`, in which they are estimated again every January. There H1 is supported in 1.3 percent of 900 panels without drift, and the 95 percent sets hold the population slope in 95.9 percent of the panels over all processes. With half-lives of 20 and 7 years they hold it in 91.3 percent, so an interval that excludes one half by a small margin will be described as borderline.
+The forecasts of a holdout year use the returns of earlier holdout years, so the yearly terms are not independent, and Giacomini and White (2006) need a limited window. Section 8 of `docs/theory.md` now has two results. Proposition 13 shows that the yearly $`t`$ test remains valid if the size of later revisions is settled by the history before the evaluation, which holds in the limit of a long history and approximately here. Proposition 12 gives a sign test that is exact for any way of learning, given errors that are symmetric around the static forecast. In the holdout revision and error agree in sign in 86 of 132 months ($`p = 0.0003`$) and, for the revision of 1 January against the average of the year, in 9 of 11 years ($`p = 0.033`$). The propositions also state what the pattern of missing months has to satisfy. The sign test was added after the holdout run and is a check, not a registered test.
+
+The simulations measure what the limit argument leaves open. In the study of seventeen processes, run with version 0.4 of the specification, H1 is supported in 12 of 899 panels without drift, and the 95 percent sets hold the population slope in 95.9 percent of the panels over all processes. With half-lives of 20 and 7 years they hold it in 91.3 percent, so an interval that excludes one half by a small margin is described as borderline. Finding 24 has the rates for the frozen model.
+
+Evidence: `tests/test_adaptive.py`, `results/sign_test.json`. Remaining: the condition of Proposition 13 is an approximation with 52 years of history, and the sign test needs symmetry.
 
 ### 16. Convergence flag
 
@@ -136,9 +145,9 @@ Evidence: `test_drifting_optimum_is_never_below_the_static_one` requires converg
 
 ### 17. Reach of the simulation study
 
-`scripts/process_study.py` runs the planned procedure from start to finish on seventeen processes with 150 panels each, ten of which violate the model. A rate of 2.5 percent has a standard error of 1.3 percentage points in one process and of 0.5 over the six processes without drift. All fits converged. In 12 panels with publication by a hurdle no market was found in which every anomaly could be published. They are counted and enter no rate.
+`scripts/process_study.py` runs the planned procedure from start to finish on seventeen processes with 150 panels each, ten of which violate the model. A rate of 2.5 percent has a standard error of 1.3 percentage points in one process and of 0.5 over the six processes without drift. Of 2,550 panels 2,538 were completed, and all their fits converged. In eleven panels with publication by a hurdle no market was found in which every anomaly could be published, and in one with switching correlations the noise estimate did not settle. The twelve are counted and enter no rate.
 
-H1 is supported in 1.3 percent of the driftless panels for a nominal 2.5. A break, a switching premium and a decline that is gradual lead the test of H4 to reject, the last without any movement of the deviations it is meant to detect. The preregistration therefore limits what a rejection of H4 will be taken to mean. Remaining: the processes are chosen by hand, and power has to be computed again with the noise structure of the development data.
+H1 is supported in 12 of the 899 completed panels without drift, or 1.3 percent, for a nominal 2.5. The preregistration rounds the number of panels to 900. A break, a switching premium and a decline that is gradual lead the test of H4 to reject, the last without any movement of the deviations it is meant to detect. The preregistration therefore limits what a rejection of H4 will be taken to mean. Remaining: the processes are chosen by hand, and power has to be computed again with the noise structure of the development data.
 
 Evidence: `docs/simulation_study.md`, `results/processes.md`, `results/processes_panels.csv`.
 
@@ -176,7 +185,35 @@ Evidence: `test_the_specific_share_grows_when_correlations_move`, `results/devel
 
 Section 7 of the preregistration rested on correlations and dispersion chosen by hand. `scripts/calibrated_study.py` draws panels from the model fitted to the returns up to 2009, with real residual months. In 40 panels without drift no test rejects, and with drift at the estimated rate every test does. The simulated null of H4 is concentrated at zero, and its upper percentile alone would have rejected in 6 of the 40, so H4 also needs a ratio above 3.84. The spread of the yearly terms in the returns themselves is larger than in these panels. Extrapolating it to eleven years gives a probability of 0.53 for H1 and 0.11 for H2.
 
-Evidence: `results/calibrated.md`, `docs/development_study.md`. Remaining: no rate in 40 panels can show a size below 0.09 with 95 percent confidence. The sharper evidence on size comes from the 900 driftless panels of finding 17, which were run with version 0.4 of the specification.
+Evidence: `results/calibrated.md`, `docs/development_study.md`. Remaining: no rate in 40 panels can show a size below 0.09 with 95 percent confidence. Finding 24 extends the evidence on size.
+
+### 24. Size of the frozen model
+
+The evidence on size came mainly from panels run with version 0.4 of the specification, before the yearly shock and the specific share were added. `docs/calibration_study.md` measures the frozen model in two ways, with everything estimated again each January and with the parameters held fixed, so that the forecasts differ in every panel. With the noise of the model and held parameters H1 is supported in 2.5 percent of 200 panels without drift and the sets cover in 95.5 percent, so learning from earlier holdout years does no visible harm. With volatility and correlations that move through the decades as in the returns it is supported in 9.0 percent, because the population slope is then 0.11 without any drift. Support for H1 is therefore read as information that the static forecast lacks, of which changing correlations can supply a little. Against a slope of 0.11 the holdout has a $`p`$-value of 0.008, and none of 600 panels without drift and with held parameters reaches its slope of 0.58. With full estimation H1 is supported in 1 of 80 panels.
+
+Evidence: `results/size.json`, `scripts/calibrated_size.py`, `scripts/final_size.py`, `tests/test_size_worlds.py`. Remaining: the panels assume the yearly shocks and the dates of the model, and those with full estimation are few.
+
+### 25. What the revisions are due to
+
+The text said that the difference between the two forecasts isolates drift. The two models share the form of the prior and of the haircuts and the same noise, but each is fitted on its own. In January 2015 the haircut after publication is 34 percent in the static fit and 24 percent in the drifting one, and variances and the yearly shock differ as well. The text now says so, and `scripts/revision_parts.py` separates the two effects with a third forecast that uses the parameters of the drifting fit and no drift. With parameters held, drift alone gives a slope of 0.72 in the holdout with a set from 0.46 to 1.00, and the step due to the parameters has a negative slope in all three periods. This analysis is exploratory.
+
+Evidence: `results/revision_parts.json`, whose parts add up to the stored terms of every month.
+
+### 26. Enforcement of the freeze
+
+`FREEZE.json` recorded the digests of the locked versions and of the development result, and the guard of the holdout did not compare them. Both matched when the holdout was run. The guard now refuses the run if either differs, and `scripts/verify_freeze.py` checks in continuous integration that the preregistration, the source, the lock file, the development result and the returns are the frozen ones, that the freeze precedes the run and the run its result, and that the log has one start and one end. The package source in `src` is the frozen one to this day. The guard is a restriction in software and not custody of the data by a third party.
+
+Evidence: `tests/test_freeze.py`, the log of continuous integration. The actions used there are pinned by commit.
+
+### 27. Reproduction of the holdout
+
+`replication/replicate.py` shares no code with the package and has no filter. From the published files it gives the same scaled returns, the same specific shares, the same likelihood ratios to nine digits and the same terms of the slope in all 132 months. It takes the hyperparameters from the stored result and confirms that they are maxima for 2015. A run of the frozen commit from a fresh clone with the locked versions repeats the stored result in every digit.
+
+Evidence: `results/replication.json`. Remaining: both programs come from the same author, and the search for the hyperparameters was not written a second time.
+
+### 28. Last step of the noise estimate
+
+The iteration of the noise estimate stops when no weight of a month changes by more than one percent, and returns the covariance computed with the weights of the step before. For January 2015 an iteration carried to convergence changes the weights by at most 0.8 percent and the forecasts by at most 0.0002, where forecasts vary across anomalies with a standard deviation of 0.07. The source is left as it was frozen.
 
 ## Review before the freeze
 
@@ -186,7 +223,7 @@ Six conditions were examined on 1 January 2027, before the holdout was opened.
 |---|---|---|
 | Temporal integrity | With every raw return after June 2012 replaced, forecasts and scores up to that month are identical to the last bit, and so they are with the history of all 41 anomalies not yet published in 2011 replaced. Scaling uses the past only (`results/readiness.json`). | holds |
 | Preregistration | Version 1.0 fixes hypotheses, estimators, eight methods, levels and the reading of every outcome. The run is refused if the document, the returns or the source differs from the frozen ones. | holds |
-| Statistical rigour | Years are the unit of the test, so dependence inside a year and across anomalies is unrestricted. A fixed sequence with Holm's correction controls the error over the hypotheses. Without drift H1 was supported in 1.3 percent of 900 panels and in none of 40 with the noise of the returns. Finding 15 remains: no theorem covers forecasts that learn from an expanding sample. | holds, supported by simulation |
+| Statistical rigour | Years are the unit of the test, so dependence inside a year and across anomalies is unrestricted. A fixed sequence with Holm's correction controls the error over the hypotheses. Without drift H1 was supported in 1.3 percent of 899 panels and in none of 40 with the noise of the returns. Finding 15 remains: no theorem covers forecasts that learn from an expanding sample. | holds, supported by simulation |
 | Reproducibility | Digests of returns, document and source, pinned versions, fixed seeds, commit and time of the run are recorded. The development and validation results were reproduced without any difference. | holds |
 | Validation | All 197 tests pass here and in continuous integration, every fit of both periods converged, and the full run was rehearsed on made-up returns. | holds |
 | Integrity | Each start and end of a holdout run is logged, a second run is refused, and Section 9 of the preregistration commits the report to every outcome. | holds |
@@ -195,7 +232,7 @@ The returns come from a release built on revised databases and not from the file
 
 ## Checks at the time of writing
 
-All 197 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and the process study were all run on the present code for the parts they use, and their tables are in `results`.
+All 215 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and the process study were all run on the present code for the parts they use, and their tables are in `results`.
 
 ## Work plan
 
@@ -207,11 +244,11 @@ The order puts first what could overturn a later result. A phase is closed when 
 | 2 | Inference: exact sets, choice of test, error control | 1 | done |
 | 3 | Missing data, eligibility, validation, numerics | 1 | done |
 | 4 | Simulation: 150 panels for each of seventeen processes on the 212 anomalies, H4 with its simulated null, hyperparameters estimated again each January | 2 | done |
-| 5 | Literature: position against work since 2024, claims of novelty checked one by one | 3 | first version in `docs/literature.md` |
+| 5 | Literature: position against work since 2024, claims of novelty checked one by one | 3 | done, `docs/literature.md` states how far each source was read |
 | 6 | Data: release pinned by digest, transformations, missing-month report, no redistribution | 3 | done, file read and described through 2014 |
 | 7 | The six simpler rules, each checked against a closed form or a second implementation | 3 | done |
 | 8 | Development study on 1990 to 2009, validation on 2010 to 2014, freeze | 4 | done, version 1.0 frozen |
 | 9 | Continuous integration, pinned environment, one command per table | 4 | type checks and test coverage run on every push, versions in `requirements.lock`, commands in `Makefile` |
-| 10 | Holdout, once, and the article | 5 | holdout done |
+| 10 | Holdout, once, and the article | 5 | done, paper in `paper/main.pdf` |
 
 Phase 4 comes before any real return is read. The holdout was evaluated on 1 January 2027 under version 1.0 of the preregistration and is reported in `docs/holdout_study.md`.
