@@ -1,0 +1,11 @@
+{
+ "document": "PREREGISTRATION.md",
+ "version": "1.0",
+ "sha256": "b0135aa689a5ad1cedfa6f73be196db33632b992d3909a3a2478c8a626b972ef",
+ "commit": "1664cb9e5f3ab20f7484f2d905eaf3d80064ef12",
+ "source": "d095e50d4253b1cc00b100a58070884b3b65c03c",
+ "data_sha256": "76599d94beab94cc8973d8a126e8efbed98ee79f677738c55b2389f17387ba96",
+ "requirements_lock_sha256": "064b5fb25412f56d7d7a79cd87ea21d961a70200944b5685243448599b0eb8e2",
+ "development_result_sha256": "0b0b649d4484af2356982c0745a3900f345297737b4873e1041b2bf610db7a9f",
+ "frozen": "2027-01-01T16:45:39Z"
+}
