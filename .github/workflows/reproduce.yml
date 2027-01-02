@@ -1,0 +1,36 @@
+# Runs the frozen study on a fresh machine, from the publisher's file to the verdicts, and compares
+# it with the stored result. Started by hand: Actions, reproduce, Run workflow.
+name: reproduce
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  holdout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: The frozen commit in a folder of its own, with the locked versions
+        run: |
+          git worktree add ../frozen "$(python -c 'import json; print(json.load(open("results/holdout.json"))["provenance"]["commit"])')"
+          cd ../frozen
+          python -m pip install -r requirements.lock
+          python -m pip install --no-deps .
+      - name: Download the returns from the publisher and check their digest
+        run: cd ../frozen && PYTHONPATH=src python scripts/prepare_data.py
+      - name: Evaluate the holdout
+        run: cd ../frozen && PYTHONPATH=src python scripts/run_study.py holdout
+      - name: Compare with the stored result
+        run: python scripts/compare_holdout.py ../frozen/results
+      - name: Repeat it with the program that shares no code
+        run: |
+          mkdir -p data && cp -r ../frozen/data/. data/
+          python replication/replicate.py
