@@ -238,7 +238,7 @@ Evidence: `scripts/archive_records.py`, `tests/test_records.py`, the log of cont
 
 ### 31. Data vintage
 
-The documents called the holdout out of sample. It is pseudo out of sample: all returns come from a release made in 2026 from databases that have been revised. Section 10 of the preregistration states this limit, and the README, the paper and `docs/holdout_study.md` now state it beside the result. The holdout was not evaluated again. The workflow `reproduce` runs the frozen commit from the publisher's file on a machine of GitHub when it is started by hand, and compares the outcome with the stored one.
+The documents called the holdout out of sample. It is pseudo out of sample: all returns come from a release made in 2026 from databases that have been revised. Section 10 of the preregistration states this limit, and the README, the paper and `docs/holdout_study.md` now state it beside the result. The holdout was not evaluated again. The workflow `reproduce` runs the frozen commit from the publisher's file on a machine of GitHub when it is started by hand, and compares the outcome with the stored one. Its run of 2 January 2027 (run 53297314624, commit d55286b) downloaded the returns, whose digest agreed, and gave all 2,991 stored values again in every digit. The program that shares no code agreed as well.
 
 Remaining: no earlier vintage was examined, and no one outside the project has repeated the study.
 
