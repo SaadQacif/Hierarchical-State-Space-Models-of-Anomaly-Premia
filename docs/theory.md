@@ -186,7 +186,7 @@ This is the construction of Fieller (1954). An unbounded set is a finding: the r
 
 The bootstrap used as a second opinion also has an exact inversion. For draw $`k`$, with bootstrap deviations $`A_k`$ and $`B_k`$ of the two means, comparing the deviation of $`a - \beta_0b`$ with its observed mean is the sign of $`(A_k-\bar a) - \beta_0(B_k-\bar b)`$, which is linear in $`\beta_0`$ and changes at one point. The $`p`$-value is a step function of $`\beta_0`$ with at most one step per draw. Sorting the steps yields the complete set of values that are not rejected, which can have several pieces, without a search and without an outer limit.
 
-**What is proved and what is not.** The theorem of Ibragimov and Müller needs yearly averages that are independent and Gaussian in the limit. Under Proposition 8 the yearly sums of $`\xi_t`$ are uncorrelated. They are not independent, since revisions depend on past errors. Section 8 gives the condition under which the $`t`$ test remains valid for forecasts that learn, and a second test that is exact without it. For block bootstraps, consistency for the mean of a dependent and moderately heterogeneous series is known (Künsch, 1989; Politis and Romano, 1994; Gonçalves and White, 2002; Shao, 2010), under conditions on memory and on the constancy of the mean that forecasts from an expanding sample are not known to satisfy. Giacomini and White (2006) obtain tests for estimated forecasts by assuming that forecasts use a limited window of the past, which is not the case here either. How near the $`t`$ test comes to its nominal level in this procedure is measured by simulation. `docs/inference_study.md` reports it for nine processes, where it is the closest in every one, and `docs/calibration_study.md` for the frozen model.
+**What is proved and what is not.** The theorem of Ibragimov and Müller needs yearly averages that are independent and Gaussian in the limit. Under Proposition 8 the yearly sums of $`\xi_t`$ are uncorrelated. They are not independent, since revisions depend on past errors. Section 9 separates the null hypotheses that the test may be asked to control, gives a condition under which it remains valid for forecasts that learn, and bounds its error when the condition fails. For block bootstraps, consistency for the mean of a dependent and moderately heterogeneous series is known (Künsch, 1989; Politis and Romano, 1994; Gonçalves and White, 2002; Shao, 2010), under conditions on memory and on the constancy of the mean that forecasts from an expanding sample are not known to satisfy. Giacomini and White (2006) obtain tests for estimated forecasts by assuming that forecasts use a limited window of the past, which is not the case here either. How near the $`t`$ test comes to its nominal level in this procedure is measured by simulation. `docs/inference_study.md` reports it for nine processes, where it is the closest in every one, and `docs/calibration_study.md` for the frozen model.
 
 Tests: `test_the_set_is_bounded_exactly_when_the_revisions_are_significant` and the rest of `tests/test_inference.py`, `test_slope_terms_are_the_change_in_weighted_error`, `test_the_slope_is_biased_when_revisions_answer_past_errors`.
 
@@ -194,7 +194,7 @@ Tests: `test_the_set_is_bounded_exactly_when_the_revisions_are_significant` and 
 
 The forecast for month $`t`$ of year $`a`$ uses the returns, through month $`t-1`$, of anomalies published in or before year $`a-1`$ with at least 60 months of history on the first of January, a noise estimate and hyperparameters computed on that day, and publication metadata of those same anomalies. This holds by construction. It is tested in two ways: rewriting every return from a date onward leaves all earlier scores bit-identical, and rewriting the history of an anomaly that is not yet published changes nothing before its publication.
 
-One channel cannot be closed. The data are today's reconstruction of each anomaly, with today's CRSP file, and not the numbers an investor held at the time. Results are conditional on the recorded data release.
+One channel cannot be closed. The data are a reconstruction of each anomaly made in 2026, with the CRSP file of that year, and not the numbers an investor held at the time. The evaluation is therefore pseudo out of sample: it respects the order of months and of publications within one release, and it does not use the vintages that existed at each date. Results are conditional on the recorded data release.
 
 Tests: `test_forecasts_do_not_use_the_future`, `test_unpublished_anomalies_do_not_leak`, `test_sixty_months_of_history_are_required`.
 
@@ -255,11 +255,33 @@ The plug-in predictive densities ignore uncertainty about hyperparameters and no
 
 Optimality of the drifting forecaster is relative to the model. If expected returns move by rare large breaks, as in Smith and Timmermann (2022), the filter remains the best linear one for the matching autocovariance and loses its claim to a correct density.
 
-## 8. Tests for forecasts that learn from an expanding sample
+## 9. Tests for forecasts that learn from an expanding sample
 
-The forecasts of a holdout year use the returns of the holdout years before it. Revisions therefore react to earlier errors, and the yearly terms of the slope are not independent. Two results say what follows.
+The forecasts of a holdout year use the returns of the holdout years before it, and the hyperparameters are estimated again each January. Revisions therefore react to earlier errors, and the yearly terms of the slope are not independent. This section says what is being tested, when the yearly $`t`$ test controls it, and how wrong the test can be when it does not.
 
-**Proposition 12 (sign test).** Let $`X_1,\dots,X_n`$ be adapted to $`\mathcal F_1\subset\dots\subset\mathcal F_n`$ with $`\Pr(X_s > 0\mid\mathcal F_{s-1}) \le \tfrac12`$ almost surely for every $`s`$. Then the number $`N`$ of positive terms is stochastically no larger than a binomial variable with $`n`$ trials and probability one half, and $`\Pr(\mathrm{Bin}(n,\tfrac12)\ge N)`$ is a valid $`p`$-value for every $`n`$.
+### 9.1 Three null hypotheses
+
+Write $`X_g`$ for the average of $`a_t - \beta_0b_t`$ over year $`g = 1,\dots,q`$, and $`\mathcal F_g`$ for what is known at the end of that year.
+
+```math
+\begin{aligned}
+\text{conditional:}\quad & \mathrm E[a_t - \beta_0b_t\mid\mathcal F_{t-1}] = 0 \ \text{ for every month},\\
+\text{yearly:}\quad & \mathrm E X_g = 0 \ \text{ for every year},\\
+\text{aggregate:}\quad & \textstyle\sum_g\mathrm E X_g = 0 .
+\end{aligned}
+```
+
+Each implies the next. With years of equal length the aggregate null is $`\beta_T = \beta_0`$ and nothing more, since $`\beta_T`$ is a ratio of sums. The conditional null at $`\beta_0 = 0`$ says that the static forecast is right as far as the revision can tell, in every month. H1 was registered as a statement about the aggregate moment, and its $`t`$ test rests on a theorem for the yearly null, in which all group averages have the same mean. The gap between the two can be measured.
+
+**Proposition 12 (means that only add up to zero).** Let $`X_1,\dots,X_q`$ be independent with $`X_g\sim N(\mu_g,\sigma_g^2)`$ and $`\sum_g\mu_g\le0`$. If all $`\sigma_g`$ are equal, the one-sided $`t`$ test rejects with probability at most its level, whatever the $`\mu_g`$. If they are not equal, this is false in general.
+
+*Proof.* Let $`\sigma_g = \sigma`$. The mean $`\bar X`$ is normal with mean at most zero and variance $`\sigma^2/q`$ and is independent of the sum of squared deviations, which is $`\sigma^2`$ times a noncentral chi-squared variable with $`q-1`$ degrees of freedom. The noncentral variable is stochastically larger than the central one, so given any positive value of $`\bar X`$ the statistic exceeds $`c > 0`$ with a probability no larger than under $`\mu = 0`$, and a lower mean of $`\bar X`$ lowers the probability again. For the second claim let $`\sigma_g = 0`$ and $`\mu_g = m > 0`$ for $`g < q`$, $`\mu_q = -(q-1)m`$ and $`\sigma_q = qm`$. With $`X_q = m(1+\delta)`$ the statistic is $`(q+\delta)/|\delta|`$, which grows without bound as $`\delta\to0`$. For $`q = 11`$ it exceeds 2.23 if $`-3.41 < \delta < 8.96`$, which has a probability of 0.21, and with means of zero in all years it never exceeds one. $`\square`$
+
+The error depends on how unequal the years are. With the scales of the holdout, taken as the square roots of the yearly averages of $`b_t`$, a search over means that add up to zero finds a largest size of 2.5 percent at the nominal 2.5. If one year has three times the scale of the ten others it is 4.0 percent. In this holdout, then, the test controls the aggregate null about as well as the yearly one.
+
+### 9.2 An exact test from signs
+
+**Proposition 13 (sign test).** Let $`X_1,\dots,X_n`$ be adapted to $`\mathcal F_1\subset\dots\subset\mathcal F_n`$ with $`\Pr(X_s > 0\mid\mathcal F_{s-1}) \le \tfrac12`$ almost surely for every $`s`$. Then the number $`N`$ of positive terms is stochastically no larger than a binomial variable with $`n`$ trials and probability one half, and $`\Pr(\mathrm{Bin}(n,\tfrac12)\ge N)`$ is a valid $`p`$-value for every $`n`$.
 
 *Proof.* Let $`U_1,\dots,U_n`$ be independent uniform variables, independent of everything else, and $`q_s = \Pr(X_s > 0\mid\mathcal F_{s-1}) \le \tfrac12`$. Set $`B_s = 1`$ if $`X_s > 0`$, and if $`X_s\le0`$ set $`B_s = 1\{U_s \le (\tfrac12 - q_s)/(1-q_s)\}`$. Given $`\mathcal F_{s-1}`$ and $`U_1,\dots,U_{s-1}`$, $`B_s`$ equals one with probability $`q_s + (1-q_s)\frac{1/2-q_s}{1-q_s} = \tfrac12`$. The $`B_s`$ are therefore independent fair coins, and $`1\{X_s>0\}\le B_s`$. $`\square`$
 
@@ -267,7 +289,9 @@ The condition holds for the terms of the slope in two cases. Take first months. 
 
 With a constant slope $`\beta`$ the monthly test also gives exact confidence sets. The term $`a_t - \beta_0b_t`$ is positive if and only if $`a_t/b_t > \beta_0`$, so a set for $`\beta`$ lies between two order statistics of the ratios $`a_t/b_t`$, as for a median.
 
-**Proposition 13 (yearly $`t`$ test).** Let the vector of yearly averages $`X_{g,m}`$, $`g = 1,\dots,q`$, depend on an index $`m`$ that grows, and let there be scales $`\tau_m > 0`$ with
+### 9.3 The yearly t test
+
+**Proposition 14 (scales settled in advance).** Let the vector of yearly averages $`X_{g,m}`$, $`g = 1,\dots,q`$, depend on an index $`m`$ that grows, and let there be scales $`\tau_m > 0`$ with
 
 ```math
 \tau_m^{-1}(X_{1,m},\dots,X_{q,m}) \Rightarrow (\sigma_1Z_1,\dots,\sigma_qZ_q),
@@ -277,11 +301,27 @@ where $`Z_1,\dots,Z_q`$ are independent standard normal and $`(\sigma_1,\dots,\s
 
 *Proof.* The $`t`$ statistic is a function of the vector that does not change with its scale and is continuous where the averages are not all equal, which has probability one in the limit. Given $`(\sigma_g)`$ the limit is a vector of independent centred normal variables with unequal variances. For these the two-sided $`t`$ test does not exceed its level up to 8.3 percent (Bakirov and Székely, 2005, as used by Ibragimov and Müller, 2010). Averaging over $`(\sigma_g)`$ keeps the bound. For the second statement the martingale central limit theorem holds stably when the limit of the conditional variance is a random variable measurable with respect to the past (Hall and Heyde, 1980, Theorem 3.2 and its corollary). Applied to every linear combination of the yearly sums it gives the joint limit, with Gaussian variables that are independent of the $`\sigma`$-field known at the start and hence of $`(\sigma_g)`$. $`\square`$
 
-The condition says where learning can do harm. It is not the dependence of forecasts on the past as such, but a dependence of the *size* of later revisions on the errors of earlier holdout years. If the history before 2015 settles how large the revisions will be, the test is valid. In the limit of a long history and a fixed number of holdout years this is so, because one more year then changes the forecast by a vanishing share. With a half-life of 25 years it holds approximately, since each new year has a weight of a few percent. Small experiments show that the test tolerates more. With eleven normal terms whose scale is cut tenfold once the forecaster is ahead, tripled when behind, or moved exponentially with the last term, it rejects between 0.7 and 2.6 percent of the time at a nominal 2.5 percent.
+The condition says where learning can do harm. It is not the dependence of forecasts on the past as such, but a dependence of the *size* of later revisions on the errors of earlier holdout years. In the limit of a long history and a fixed number of holdout years it vanishes, because one more year then changes forecasts and estimates by a vanishing share. This covers the hyperparameters that are estimated again each January, which are functions of the same past. With 52 years of history the limit is an approximation, and the next result replaces it by a bound.
 
-The scale of a year also depends on volatility, which may carry over from one year to the next. That is allowed, as long as the signs of the errors do not predict it.
+**Proposition 15 (any reaction).** Let $`X_g = s_gZ_g`$ for $`g = 1,\dots,q`$, where $`Z_g`$ is standard normal and independent of $`\mathcal F_{g-1}`$ and $`s_g\ge0`$ is known given $`\mathcal F_{g-1}`$ or given $`\mathcal F_{g-1}`$ and a further variable of which $`Z_g`$ is independent. Let $`c > 0`$ and $`\ell = c\sqrt{q/(q-1+c^2)}`$, and define on the real line $`W_0(u) = 1\{u > \ell\}`$ and
 
-Tests: `test_sign_test_is_exact_for_forecasts_that_react`, `test_sign_intervals_cover`, `test_the_t_test_tolerates_scales_that_react`, `test_information_with_unknown_means_is_the_efficient_one`.
+```math
+W_{k+1}(u) = \sup_{r\ge0}\,\mathrm E\,W_k\!\left(\frac{u+rZ}{\sqrt{1+r^2Z^2}}\right),\qquad Z\sim N(0,1).
+```
+
+Then the $`t`$ statistic $`T`$ of the $`q`$ terms satisfies $`\Pr(T > c)\le\tfrac12\{W_{q-1}(1)+W_{q-1}(-1)\}`$, and no smaller bound holds for all such $`(s_g)`$.
+
+*Proof.* Let $`S_g`$ and $`V_g`$ be the sum and the sum of squares of the first $`g`$ terms. Since $`(q-1)\,\widehat{\mathrm{var}} = V_q - S_q^2/q`$, $`T > c`$ holds if and only if $`U_q = S_q/\sqrt{V_q} > \ell`$. If $`V_g > 0`$ and the next scale is $`s = r\sqrt{V_g}`$, then $`U_{g+1} = (U_g+rZ)/\sqrt{1+r^2Z^2}`$. By induction from the last year, $`\Pr(U_q > \ell\mid\mathcal F_g)\le W_{q-g}(U_g)`$, where a scale that depends on a further independent variable is an average over values of $`r`$ and cannot exceed the supremum. The first term that is not zero gives $`U = \pm1`$ with probability one half each. If that happens later than in the first year fewer steps are left, and $`W_k\le W_{k+1}`$ because $`r = 0`$ is allowed. Scales that come within any $`\epsilon`$ of each supremum are a function of $`U_g`$ and $`V_g`$ and are therefore admissible, which gives sharpness. $`\square`$
+
+The recursion has one dimension and is solved numerically in `scripts/adaptive_size.py`, with a simulation of the worst strategy as a check from below. Its answer has two sides. At the nominal critical value of 2.23 the worst case is 19 percent in place of 2.5, so the yearly $`t`$ test is not valid for every forecaster that learns, and the nominal $`p`$-value of H1 is conditional on a limited reaction. At the statistic of the holdout, 3.55, the worst case is 0.012. Even a forecaster who chose the size of each year's revision in the most harmful way, knowing all earlier errors, would reach the observed statistic with a probability of about one percent. A critical value of 3.19 gives a test with a level of 2.5 percent under any reaction. It supports H1, and the slopes that it keeps run from 0.06 to 1.20. H1 is thus supported without the condition of Proposition 14, by a smaller margin than the nominal figures suggest.
+
+What remains assumed is the conditional null, that the term of a year is centred and normal given its past. Normality is asked of a weighted sum over some two hundred anomalies and twelve months, given the sizes of the months, so turbulent years and persistent volatility are allowed as long as they do not predict the sign of the errors. The scale of a year may depend on anything. One point needs care. The registered terms let both forecasts learn within the year, so their law given 1 January is not exactly normal. With the forecasts of 1 January held until December it is, under the conditional null with normal errors. That version of the statistic has a slope of 0.66 and a $`p`$-value of 0.0010, with a worst case of 0.004 (`scripts/january_terms.py`). In simulations the two versions have a correlation of 0.98.
+
+**The reaction of the frozen model.** How much do the scales react in fact? The returns up to 2014 and the parameters of January 2015 are taken as given, and the years from 2015 to 2025 are drawn from the predictive law of the static model, in which the static forecast is right and both forecasts keep learning. Over 100,000 draws the scale of a later year varies around its median with a standard deviation of 5 to 6 percent, and in 2025 it stays between 0.83 and 1.24 times the median in 998 of 1,000 draws. If scales that are equal at the start may move by a factor of 1.2 in either direction, the worst case of the nominal test is 3.1 percent. The test itself rejects in 2.4 percent of the draws (standard error 0.05). For the frozen model the cost of learning is therefore small. These draws hold the parameters, and `docs/calibration_study.md` reports panels in which everything is estimated again each January.
+
+The results of this section were added after the holdout run. They examine the registered test and decide no hypothesis.
+
+Tests: `test_sign_test_is_exact_for_forecasts_that_react`, `test_sign_intervals_cover`, `test_the_t_test_tolerates_scales_that_react`, `test_the_worst_case_is_attained_and_not_exceeded`, `test_means_that_add_up_to_zero_can_inflate_the_size`, `test_information_with_unknown_means_is_the_efficient_one`.
 
 ## References
 

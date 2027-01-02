@@ -2,7 +2,7 @@
 
     python scripts/sign_test.py
 
-Proposition 12 of docs/theory.md gives the argument. The monthly test counts the months in which
+Proposition 13 of docs/theory.md gives the argument. The monthly test counts the months in which
 revision and error point the same way. The yearly test counts the years in which the revision of
 1 January and the error of the average of the year do. Both were added after the holdout run. The
 terms come from results/revision_parts.json and results/paths.json, and the output is
