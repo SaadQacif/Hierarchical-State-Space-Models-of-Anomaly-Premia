@@ -79,4 +79,3 @@ paper:
 	$(PY) scripts/paper_tables.py
 	$(PY) scripts/paper_figures.py
 	$(PY) scripts/check_paper.py
-	cd paper && latexmk -pdf main.tex

@@ -37,11 +37,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install -e ".[dev]"
-      - name: Tables follow from the stored results
-        run: python scripts/paper_tables.py && git diff --exit-code paper/tables
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends poppler-utils
       - run: python scripts/paper_figures.py
-      - run: python scripts/check_paper.py
-      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends latexmk texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended texlive-bibtex-extra lmodern cm-super
-      - run: cd paper && latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
-      - name: No undefined reference
-        run: "! grep -E 'undefined|multiply defined' paper/main.log"
+      - name: Every statement and every table row of the PDF follows from the stored results
+        run: python scripts/check_paper.py

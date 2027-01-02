@@ -6,6 +6,10 @@ __pycache__/
 .venv/
 /data/
 /results/raw/
+# the repository holds the paper as paper/main.pdf, its LaTeX sources are kept elsewhere
+paper/*.tex
+paper/*.bib
+paper/tables/
 paper/*.aux
 paper/*.log
 paper/*.out

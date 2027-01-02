@@ -40,7 +40,7 @@ python scripts/identification_study.py
 python scripts/numerics_study.py
 ```
 
-The first commands read the returns, which `prepare_data.py` downloads and checks against the recorded digest. The process study is the long one, about a minute per panel and core for 3,400 panels, and the studies that estimate everything again take two to four minutes per panel. Both use every core, may be stopped at any time, and go on from where they were when the same command is given again. Each script writes its table to `results`. The paper needs LaTeX, and `scripts/check_paper.py` compares the numbers in its text with the stored results. The study scripts download the public documentation file of the Open Source Asset Pricing project, which holds sample and publication years but no returns, and check its digest.
+The first commands read the returns, which `prepare_data.py` downloads and checks against the recorded digest. The process study is the long one, about a minute per panel and core for 3,400 panels, and the studies that estimate everything again take two to four minutes per panel. Both use every core, may be stopped at any time, and go on from where they were when the same command is given again. Each script writes its table to `results`. The command `make paper` draws its figures again and compares every number in its text and every row of its tables with the stored results. It reads them from the PDF and needs `pdftotext` from Poppler. The LaTeX sources of the paper are not part of the repository. The study scripts download the public documentation file of the Open Source Asset Pricing project, which holds sample and publication years but no returns, and check its digest.
 
 ## Data and terms
 

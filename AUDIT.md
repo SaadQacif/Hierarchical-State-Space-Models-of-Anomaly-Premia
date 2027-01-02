@@ -257,6 +257,10 @@ The returns come from a release built on revised databases and not from the file
 
 All 232 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and the process study were all run on the present code for the parts they use, and their tables are in `results`.
 
+## Commit identifiers
+
+On 2 January 2027 the LaTeX sources of the paper were removed from the history of the repository, which holds the paper as `paper/main.pdf`. The commits from 585c505 (1 January 2027, 17:48 UTC) onwards therefore have new identifiers. Their authors, dates, messages and all other files are unchanged. The frozen source (1664cb9) and the commit of the freeze and of the holdout run (3556060) are older and keep their identifiers, and so does every other commit that a result file records. The commit cited in `docs/calibration_study.md` had the identifier 720647b before.
+
 ## Work plan
 
 The order puts first what could overturn a later result. A phase is closed when its evidence is in this file.

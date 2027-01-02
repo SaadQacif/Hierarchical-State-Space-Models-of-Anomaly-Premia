@@ -1,4 +1,8 @@
-"""Write the tables of the paper from the stored results: python scripts/paper_tables.py"""
+"""Write the tables of the paper from the stored results: python scripts/paper_tables.py
+
+The LaTeX files in paper/tables are not committed, because the repository holds the paper as a PDF.
+scripts/check_paper.py compares their rows with those of paper/main.pdf.
+"""
 
 import json
 from pathlib import Path
@@ -382,7 +386,10 @@ def size() -> None:
 
 HS = ("H1", "H2", "H4")
 
-if __name__ == "__main__":
+
+def write(out: Path) -> None:
+    global OUT
+    OUT = out
     OUT.mkdir(parents=True, exist_ok=True)
     identification()
     inference()
@@ -396,3 +403,7 @@ if __name__ == "__main__":
     split()
     noise()
     size()
+
+
+if __name__ == "__main__":
+    write(OUT)

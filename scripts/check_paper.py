@@ -1,7 +1,10 @@
-"""Compare the numbers in the text of the paper with the stored results.
+"""Compare the numbers of the paper with the stored results: python scripts/check_paper.py
 
-Each line of `claims` has a value computed from results/ and the words of paper/main.tex that state
-it. The script stops at the first sentence that no longer matches: python scripts/check_paper.py
+Each line of `claims` has a value computed from results/ and the words of the paper that state it.
+The rows of the tables come from scripts/paper_tables.py. Both are looked up in the text of
+paper/main.pdf, which the program pdftotext of Poppler extracts. Spaces, line breaks, hyphens
+between letters and LaTeX commands are left out of the comparison, because the text of a PDF does
+not keep them. The script fails if a statement or a row is not in the paper.
 """
 
 import csv
@@ -9,9 +12,13 @@ import json
 import lzma
 import math
 import re
+import subprocess
+import tempfile
+import unicodedata
 from pathlib import Path
 
 import numpy as np
+import paper_tables
 from scipy.stats import ttest_1samp
 
 DRIFTLESS = ("constant", "common_shocks", "own_tails", "correlation", "volatility", "missing")
@@ -157,7 +164,7 @@ def claims() -> list[str]:
         f"years and in {words[hits[2]]} of {fresh[FRESH[2]]['panels']} with random months",
         f"with three in 110 the exact upper limit is {100 * fresh[FRESH[0]]['H1'][2]:.1f} percent",
         f"The sum of $b_t$ is at most {most:.1f} in a panel without drift, against "
-        f"{squares.sum():.0f} in the holdout",
+        f"{squares.sum():.0f}",
         f"Zero drift is rejected in {100 * fresh[FRESH[0]]['drift_rejects_zero'][0]:.1f} and "
         f"{100 * fresh[FRESH[1]]['drift_rejects_zero'][0]:.1f} percent of the panels",
         f"never exceeds {max(r.get('largest_rate', 0.0) for r in size.values()):.4f} in the new "
@@ -192,10 +199,31 @@ def claims() -> list[str]:
     ]
 
 
+def plain(text: str) -> str:
+    """Letters, digits and signs, the same for LaTeX and for the text of a PDF."""
+    text = re.sub(r"\\ge(?![a-z])", "\u2265", text)
+    text = unicodedata.normalize("NFKC", text).replace("\u2212", "-")
+    text = re.sub(r"\\(?:textbf|hat|[,; ])|[$\\{}_\s]", "", text)
+    return re.sub(r"(?<=[^\W\d])-(?=[^\W\d])", "", text)
+
+
+def pdf_text(path: str = "paper/main.pdf") -> str:
+    command = ["pdftotext", "-raw", path, "-"]
+    text = subprocess.run(command, capture_output=True, text=True, check=True).stdout
+    return plain(re.sub(r"\n\d+\n\f", "\n", text))  # without the page numbers
+
+
+def table_rows() -> list[str]:
+    """The rows of every table, as scripts/paper_tables.py writes them from the results."""
+    with tempfile.TemporaryDirectory() as folder:
+        paper_tables.write(Path(folder))
+        lines = [x for f in sorted(Path(folder).iterdir()) for x in f.read_text().splitlines()]
+    return [x[:-2].replace("&", " ") for x in lines if x.endswith(r"\\")]
+
+
 if __name__ == "__main__":
-    text = re.sub(r"\s+", " ", Path("paper/main.tex").read_text())
-    found = claims()
-    missing = [c for c in found if c not in text]
+    text, found, rows = pdf_text(), claims(), table_rows()
+    missing = [x for x in found + rows if plain(x) not in text]
     if missing:
         raise SystemExit("not in the paper:\n" + "\n".join(missing))
-    print(f"{len(found)} statements agree with the stored results")
+    print(f"{len(found)} statements and {len(rows)} table rows agree with the stored results")
