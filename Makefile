@@ -4,7 +4,7 @@ export OMP_NUM_THREADS := 1
 PY := python
 WORKERS ?= 4
 
-.PHONY: check test identification covariance numerics inference processes data development validation calibrated drift-test readiness size exploratory replication verify paper
+.PHONY: check test identification covariance numerics inference processes data development validation calibrated drift-test readiness size exploratory replication verify records paper
 
 check:
 	ruff check . && ruff format --check . && mypy
@@ -59,12 +59,21 @@ exploratory:
 	$(PY) scripts/forecast_paths.py
 	$(PY) scripts/revision_parts.py
 	$(PY) scripts/sign_test.py
+	$(PY) scripts/january_terms.py
+	$(PY) scripts/adaptive_size.py
 
 replication:
 	$(PY) replication/replicate.py
 
 verify:
 	$(PY) scripts/verify_freeze.py
+
+records:
+	$(PY) scripts/archive_records.py unpack
+	$(PY) scripts/process_report.py
+	$(PY) scripts/calibrated_report.py
+	$(PY) scripts/inference_report.py
+	$(PY) scripts/size_report.py
 
 paper:
 	$(PY) scripts/paper_tables.py

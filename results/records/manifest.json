@@ -1,0 +1,258 @@
+{
+ "versions": {
+  "python": "3.13.18",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "platform": "Linux x86_64"
+ },
+ "files": {
+  "processes/breaks.jsonl": {
+   "record": "processes_breaks.jsonl.xz",
+   "sha256": "8044c6623157e6b1d757607c935155055c8a241dc2bda56549b30146239e7d00",
+   "bytes": 4307731,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/common_shocks.jsonl": {
+   "record": "processes_common_shocks.jsonl.xz",
+   "sha256": "bc021f706ab839de68fac2f42f3ec134d187f9798f92129c88e44c85d05e4460",
+   "bytes": 4212507,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/constant.jsonl": {
+   "record": "processes_constant.jsonl.xz",
+   "sha256": "f6d36b0a8e3aa30f7171ce199eeb3d25968f254788b9b4c502e7249e416bcf0e",
+   "bytes": 4223710,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/correlation.jsonl": {
+   "record": "processes_correlation.jsonl.xz",
+   "sha256": "23ee9c803ea04aa6ce028aff70ffdc9e035aba753dadb4ef1fdc844abd2265cd",
+   "bytes": 4202644,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/drift20.jsonl": {
+   "record": "processes_drift20.jsonl.xz",
+   "sha256": "0a6edbdcf24c2ce232607c58c8e9b3c851adcf7b92492efbd9eb81ded51bae98",
+   "bytes": 4310205,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/drift50.jsonl": {
+   "record": "processes_drift50.jsonl.xz",
+   "sha256": "9d640a91ca65f77546c4de8d8f9c7278216f3a713f5e2e59720447b8cd952f4a",
+   "bytes": 4315363,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/drift7.jsonl": {
+   "record": "processes_drift7.jsonl.xz",
+   "sha256": "9542b002e5ec9b0fb3d897ebe717c4bedfa68498a2ba17dc54a8b7cf3038a678",
+   "bytes": 4308139,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/gradual.jsonl": {
+   "record": "processes_gradual.jsonl.xz",
+   "sha256": "416c74f0f62cef79e0832edb548f6462cb2087232f786145a25a93856fbc58fe",
+   "bytes": 4265376,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/manifest.jsonl": {
+   "record": "processes_manifest.jsonl.xz",
+   "sha256": "b2e2c758ea6f55ef1d49ce705cbc656526393474ae157ad066dd40970f886b79",
+   "bytes": 566,
+   "rows": 2,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/missing.jsonl": {
+   "record": "processes_missing.jsonl.xz",
+   "sha256": "30b634fc8a1daaed0da29ad35dacf1cf651be239e910ecb0c4deb25da26ac7a9",
+   "bytes": 4206228,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/missing_informative.jsonl": {
+   "record": "processes_missing_informative.jsonl.xz",
+   "sha256": "860b7fac51fe66b23c75027dc659462127cdc7dd59a43b6f60772671d68f90a4",
+   "bytes": 4225597,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/mixed_rates.jsonl": {
+   "record": "processes_mixed_rates.jsonl.xz",
+   "sha256": "90f28e464b22b29621360fa98791799d9c1ae3a15ee29550d3032af19b86f289",
+   "bytes": 4314968,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/own_tails.jsonl": {
+   "record": "processes_own_tails.jsonl.xz",
+   "sha256": "5da769f396958959d81f287ad0d55fcfc6c4e54a42f4a2ac0857ac5cec87329f",
+   "bytes": 4229968,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/regimes.jsonl": {
+   "record": "processes_regimes.jsonl.xz",
+   "sha256": "81feda5c0fe32eee6202e2263aa4b5a34ba1fe1437463f226345903fad91f3e3",
+   "bytes": 4306802,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/selection.jsonl": {
+   "record": "processes_selection.jsonl.xz",
+   "sha256": "d0ee1699e12edf1b805fa2706c5a6b9138a1628f21e6197260521da4591e560f",
+   "bytes": 3876164,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/volatility.jsonl": {
+   "record": "processes_volatility.jsonl.xz",
+   "sha256": "eb61bbbd8a19fbc6c289994b86dca9d1b08473d1fb1201072789bd3d05228db5",
+   "bytes": 4223094,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/volatility_drift20.jsonl": {
+   "record": "processes_volatility_drift20.jsonl.xz",
+   "sha256": "61602c1595a520356e9e52d6ec22a4f672736956f10c207b141b932ce769d805",
+   "bytes": 4279132,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "processes/weak.jsonl": {
+   "record": "processes_weak.jsonl.xz",
+   "sha256": "a67d4dc0584d1627ceca8c0a1a8ad4ea12aabdb73db2db80e771154efea85d55",
+   "bytes": 4276731,
+   "rows": 150,
+   "script": "scripts/process_study.py",
+   "seed": 20261229
+  },
+  "inference/0.json": {
+   "record": "inference_0.json.xz",
+   "sha256": "6b49e1d065de1563ab3fa2f6ebca7d5aadec5af715b23890f485c15d8e3254f4",
+   "bytes": 1516,
+   "rows": 1,
+   "script": "scripts/inference_study.py",
+   "seed": 20261228
+  },
+  "inference/1.json": {
+   "record": "inference_1.json.xz",
+   "sha256": "a39891a974a1f43c551109e357c764b7bf821bb8fa2b39db70dbf4dc92925bbf",
+   "bytes": 1518,
+   "rows": 1,
+   "script": "scripts/inference_study.py",
+   "seed": 20261228
+  },
+  "inference/2.json": {
+   "record": "inference_2.json.xz",
+   "sha256": "19c9f8a9dbb74246ad99cfe69bd947e7b9df555a2e828aa2e7119d372f7d9146",
+   "bytes": 1527,
+   "rows": 1,
+   "script": "scripts/inference_study.py",
+   "seed": 20261228
+  },
+  "inference/3.json": {
+   "record": "inference_3.json.xz",
+   "sha256": "f33c83730eb687ff88811013017e51648c3cb837adcec435499eeb40a9d9928e",
+   "bytes": 1524,
+   "rows": 1,
+   "script": "scripts/inference_study.py",
+   "seed": 20261228
+  },
+  "inference/4.json": {
+   "record": "inference_4.json.xz",
+   "sha256": "1346ee7f00ccb9b57f49914ae551e38640907cad6cced3b23253d7fee9164094",
+   "bytes": 1522,
+   "rows": 1,
+   "script": "scripts/inference_study.py",
+   "seed": 20261228
+  },
+  "inference/5.json": {
+   "record": "inference_5.json.xz",
+   "sha256": "6a8639c08ccf1b3dc688b9715541e5034f805c0d4cccb159caf15ac9c03d218c",
+   "bytes": 1511,
+   "rows": 1,
+   "script": "scripts/inference_study.py",
+   "seed": 20261228
+  },
+  "inference/6.json": {
+   "record": "inference_6.json.xz",
+   "sha256": "6e8fcc885c3cd976af118b86a66479ce9355a3444366e3ef90957b70ebdfd254",
+   "bytes": 1515,
+   "rows": 1,
+   "script": "scripts/inference_study.py",
+   "seed": 20261228
+  },
+  "inference/7.json": {
+   "record": "inference_7.json.xz",
+   "sha256": "0af80395b40e29f850b4e6d0dbb7436e1e20e2ac5949beae7aa0176798dda2f9",
+   "bytes": 1531,
+   "rows": 1,
+   "script": "scripts/inference_study.py",
+   "seed": 20261228
+  },
+  "inference/8.json": {
+   "record": "inference_8.json.xz",
+   "sha256": "38d0cc1f7943550d0776317525ec28ed5c15d11321e8fab0d2d1a30ca90a644b",
+   "bytes": 1524,
+   "rows": 1,
+   "script": "scripts/inference_study.py",
+   "seed": 20261228
+  },
+  "calibrated/rows.jsonl": {
+   "record": "calibrated_rows.jsonl.xz",
+   "sha256": "57d5b71f10965c22c58340075007b61b8f7b46c9148dedab977bb98df710e413",
+   "bytes": 52133,
+   "rows": 80,
+   "script": "scripts/calibrated_study.py",
+   "seed": 20270101
+  },
+  "drift_test.jsonl": {
+   "record": "drift_test.jsonl.xz",
+   "sha256": "80f6f597bf877ef748f943391a697a5a340c7fdd89f4c2fdb35c5fec154f83ab",
+   "bytes": 2511,
+   "rows": 199,
+   "script": "scripts/run_drift_test.py",
+   "seed": 20150102
+  },
+  "size_fixed/rows.jsonl": {
+   "record": "size_fixed_rows.jsonl.xz",
+   "sha256": "ff90015707e1afde4ec64a7c4dc86928e040424f5ea3115f749edeb5ebea02a3",
+   "bytes": 701199,
+   "rows": 2600,
+   "script": "scripts/final_size.py",
+   "seed": 20270101
+  },
+  "full_size/rows.jsonl": {
+   "record": "full_size_rows.jsonl.xz",
+   "sha256": "6b8742a8eb33e79c065c7ed6f11586db1c68ec447043568039eaff640b41442e",
+   "bytes": 491428,
+   "rows": 300,
+   "script": "scripts/calibrated_size.py",
+   "seed": 20270101
+  }
+ }
+}
