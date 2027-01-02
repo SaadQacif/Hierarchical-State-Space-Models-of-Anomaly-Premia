@@ -336,26 +336,47 @@ def noise() -> None:
     )
 
 
+WORLDS = {
+    "estimated, random months": "estimated, random months",
+    "estimated, moving conditions": "estimated, moving conditions",
+    "estimated, moving conditions, hidden years": "estimated, worst years hidden",
+    "held, model noise": "held, noise of the model",
+    "held, random months": "held, random months",
+    "held, moving conditions": "held, moving conditions",
+    "estimated, moving conditions, gradual decline": "estimated, gradual decline",
+    "held, model noise, drift": "held, drift, noise of the model",
+    "held, random months, drift": "held, drift, random months",
+}
+
+
 def size() -> None:
     record = load("size")
     rows = []
-    for r in record.values():
-        cells = [f"{r['panels']:,}", f"{r['differ']:,}", signed(r["slope"])]
+    for name, label in WORLDS.items():
+        r = record[name]
+        cells = [f"{r['panels']:,}", f"{r['differ']:,}"]
+        digits = 2 if r["slope_se"] > 0.1 else 3
+        cells.append(f"{signed(r['slope'])} ({r['slope_se']:.{digits}f})")
         k, low, high = (100 * v for v in r["H1"])
         cells += [f"{k:.1f} ({low:.1f}, {high:.1f})", f"{100 * r['H2'][0]:.1f}"]
-        covers = r["covers"]
-        cells.append(f"{100 * covers[0]:.1f} ({100 * covers[1]:.1f}, {100 * covers[2]:.1f})")
-        rows.append([r["label"], *cells])
+        cells.append(f"{100 * r['covers'][0]:.1f}")
+        zero = r.get("drift_rejects_zero")
+        cells.append("" if zero is None else f"{100 * zero[0]:.1f}")
+        rows.append([label, *cells])
     table(
         "size",
-        "lrrrrrr",
-        ["World", "Panels", "Revised", "Slope", "H1", "H2", "Coverage"],
+        "lrrrrrrr",
+        ["World", "Panels", "Revised", "Slope", "H1", "H2", "Coverage", "$\\gamma=0$"],
         rows,
         "The tests with the frozen model, with parameters estimated anew each January or held at "
-        "the fit to returns up to 2009. Revised is the number of panels in which the two forecasts "
-        "differ at all, and the slope is the population value. The next columns are percentages of "
-        "panels in which H1 and H2 are supported and in which the 95 percent set contains that "
-        "slope, with exact 95 percent intervals. Without drift the nominal rate of H1 is 2.5.",
+        "the fit to returns up to 2009. Expected returns are constant in the first six rows, have "
+        "a gradual decline at publication in the seventh and drift in the last two. Revised is the "
+        "number of panels in which the two forecasts differ at all. The slope is the ratio of the "
+        "average moments with its standard error, from panels that are not used for the coverage. "
+        "The next columns are percentages of panels in which H1 is supported, with an exact 95 "
+        "percent interval, in which H2 is supported and in which the 95 percent set contains that "
+        "slope, and the last one is the percentage in which the likelihood ratio rejects zero "
+        "drift. Without drift the nominal rate of H1 is 2.5.",
     )
 
 

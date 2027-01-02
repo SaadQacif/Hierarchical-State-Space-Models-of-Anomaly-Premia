@@ -1,8 +1,8 @@
 # Technical audit
 
-This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. Findings 1 to 20 rest on synthetic panels. Findings 21 to 23 come from returns up to December 2009, and the validation period, 2010 to 2014, was then run once without a change to the specification. The holdout was opened once, after the freeze. Findings 24 to 28 were added afterwards and leave the registered results as they are.
+This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. Findings 1 to 20 rest on synthetic panels. Findings 21 to 23 come from returns up to December 2009, and the validation period, 2010 to 2014, was then run once without a change to the specification. The holdout was opened once, after the freeze. Findings 24 to 31 were added afterwards and leave the registered results as they are.
 
-Last updated on 1 January 2027, after a review of the repository and the paper that followed the holdout run.
+Last updated on 2 January 2027, after two reviews of the repository and the paper that followed the holdout run.
 
 ## Summary
 
@@ -36,6 +36,9 @@ Last updated on 1 January 2027, after a review of the repository and the paper t
 | 26 | Lock file and development result frozen but not enforced | low | corrected |
 | 27 | Holdout computed by one program only | low | reproduced by a second one |
 | 28 | Noise covariance belongs to the next to last weights | low | effect measured, source left as frozen |
+| 29 | Population slope of some simulations assumed to be zero | medium | corrected, estimated from separate panels |
+| 30 | Raw simulation records outside the repository | low | archived with digests, checked on every push |
+| 31 | Holdout described without the limit of a reconstructed data set | low | corrected in the text |
 
 ## Findings
 
@@ -189,9 +192,11 @@ Evidence: `results/calibrated.md`, `docs/development_study.md`. Remaining: no ra
 
 ### 24. Size of the frozen model
 
-The evidence on size came mainly from panels run with version 0.4 of the specification, before the yearly shock and the specific share were added. `docs/calibration_study.md` measures the frozen model in two ways, with everything estimated again each January and with the parameters held fixed, so that the forecasts differ in every panel. With the noise of the model and held parameters H1 is supported in 2.5 percent of 200 panels without drift and the sets cover in 95.5 percent, so learning from earlier holdout years does no visible harm. With volatility and correlations that move through the decades as in the returns it is supported in 9.0 percent, because the population slope is then 0.11 without any drift. Support for H1 is therefore read as information that the static forecast lacks, of which changing correlations can supply a little. Against a slope of 0.11 the holdout has a $`p`$-value of 0.008, and none of 600 panels without drift and with held parameters reaches its slope of 0.58. With full estimation H1 is supported in 1 of 80 panels.
+The evidence on size came mainly from panels run with version 0.4 of the specification, before the yearly shock and the specific share were added. `docs/calibration_study.md` measures the frozen model in two ways, with the parameters held fixed, so that the forecasts differ in every panel, and with everything estimated again each January. With the noise of the model and held parameters H1 is supported in 2.5 percent of 200 panels without drift and the sets cover in 95.0 percent, so learning from earlier holdout years does no visible harm. With volatility and correlations that move through the decades as in the returns it is supported in 9.0 percent, because the population slope is then 0.10 without any drift. Support for H1 is therefore read as information that the static forecast lacks, of which changing correlations can supply a little. Against a slope of 0.10 the holdout has a $`p`$-value of 0.008, and none of 600 panels without drift and with held parameters reaches its slope of 0.58.
 
-Evidence: `results/size.json`, `scripts/calibrated_size.py`, `scripts/final_size.py`, `tests/test_size_worlds.py`. Remaining: the panels assume the yearly shocks and the dates of the model, and those with full estimation are few.
+With full estimation the study has 300 panels, a number fixed before the run by a target for its precision. H1 is supported in 3 of 110 panels with moving conditions, in 2 of 110 with informative missing years and in 1 of 40 with random months. The target was an upper limit below five percent, which would have needed at most one in 110, so the nominal rate is compatible with the figures and not pinned down. The revisions in these panels are less than a fiftieth of those of the holdout in the sum of $`b_t`$.
+
+Evidence: `results/size.json`, `results/records`, `scripts/calibrated_size.py`, `scripts/final_size.py`, `tests/test_size_worlds.py`. Remaining: the panels assume the yearly shocks and the dates of the model.
 
 ### 25. What the revisions are due to
 
@@ -215,6 +220,24 @@ Evidence: `results/replication.json`. Remaining: both programs come from the sam
 
 The iteration of the noise estimate stops when no weight of a month changes by more than one percent, and returns the covariance computed with the weights of the step before. For January 2015 an iteration carried to convergence changes the weights by at most 0.8 percent and the forecasts by at most 0.0002, where forecasts vary across anomalies with a standard deviation of 0.07. The source is left as it was frozen.
 
+### 29. Population slope in simulations
+
+The report of the size study set the population slope to zero where expected returns are constant and parameters are estimated again. A wrong covariance can leave the static errors predictable without drift, so that value is an assumption. Where the slope was estimated, the same panels served for it and for the coverage. Every world now has its slope estimated from the average moments of other panels, with a standard error, and the coverage is also given for a slope two standard errors away. The yearly moments of every panel are stored. Rejection of zero drift and support for H1 are reported in separate columns.
+
+Evidence: `scripts/size_report.py`, `tests/test_size_worlds.py`. The conclusions for held parameters do not change. With full estimation the slope is poorly determined, because the revisions are minute.
+
+### 30. Simulation records
+
+The tables of the simulations rested on raw records that were not in the repository. `results/records` now holds them compressed, one row for each panel, with a manifest of SHA-256 digests, sizes, seeds, scripts and versions. Continuous integration restores them, checks the digests and computes the summaries again.
+
+Evidence: `scripts/archive_records.py`, `tests/test_records.py`, the log of continuous integration. Remaining: the repository can be changed by its owner, so it is not an immutable archive.
+
+### 31. Data vintage
+
+The documents called the holdout out of sample. It is pseudo out of sample: all returns come from a release made in 2026 from databases that have been revised. Section 10 of the preregistration states this limit, and the README, the paper and `docs/holdout_study.md` now state it beside the result. The holdout was not evaluated again. The workflow `reproduce` runs the frozen commit from the publisher's file on a machine of GitHub when it is started by hand, and compares the outcome with the stored one.
+
+Remaining: no earlier vintage was examined, and no one outside the project has repeated the study.
+
 ## Review before the freeze
 
 Six conditions were examined on 1 January 2027, before the holdout was opened.
@@ -232,7 +255,7 @@ The returns come from a release built on revised databases and not from the file
 
 ## Checks at the time of writing
 
-All 215 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and the process study were all run on the present code for the parts they use, and their tables are in `results`.
+All 232 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and the process study were all run on the present code for the parts they use, and their tables are in `results`.
 
 ## Work plan
 

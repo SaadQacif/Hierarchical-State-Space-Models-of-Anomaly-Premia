@@ -6,6 +6,7 @@ it. The script stops at the first sentence that no longer matches: python script
 
 import csv
 import json
+import lzma
 import math
 import re
 from pathlib import Path
@@ -15,6 +16,7 @@ from scipy.stats import ttest_1samp
 
 DRIFTLESS = ("constant", "common_shocks", "own_tails", "correlation", "volatility", "missing")
 
+FRESH = ("moving conditions", "moving conditions, hidden years", "random months")
 HELD = ("held, model noise", "held, random months", "held, moving conditions")
 
 
@@ -43,6 +45,9 @@ def claims() -> list[str]:
     quiet = [r for r in panel_rows if r["process"] in DRIFTLESS]
     false = sum(float(r["h1"]) > 0 for r in quiet)
     assert signs["years, january revision"]["positive"] == 9
+    learn, january = load("adaptive_size"), load("january_terms")
+    robust_set, drawn = learn["robust set"]["registered"][0], learn["simulated"]
+    spread, centred = drawn["sd of log scale"][1:], learn["means that add up to zero"]
     size = load("size")
     held, still = size["held, moving conditions"], size["held, model noise"]
     monthly = [r for r in hold_scores() if r["model"] == "drift"]
@@ -52,6 +57,16 @@ def claims() -> list[str]:
     gap = terms - held["slope"] * squares
     against = [gap[when == y].mean() for y in np.unique(when)]
     p_against = ttest_1samp(against, 0.0, alternative="greater").pvalue
+    fresh = {k: size[f"estimated, {k}"] for k in FRESH}
+    hits = [round(r["panels"] * r["H1"][0]) for r in fresh.values()]
+    words = {1: "one", 2: "two", 3: "three"}
+    records = [
+        json.loads(line)
+        for line in lzma.decompress(
+            Path("results/records/full_size_rows.jsonl.xz").read_bytes()
+        ).splitlines()
+    ]
+    most = max(sum(r["b_by_year"]) for r in records if "gradual" not in r["world"])
     assert all(p["parameters alone"]["slope"] < 0 for p in parts.values())
     assert (
         0.15
@@ -137,8 +152,31 @@ def claims() -> list[str]:
         f"The largest slope in the 600 panels without drift and with held parameters is "
         f"{max(r['largest_slope'] for k, r in size.items() if k in HELD):.2f}",
         f"a one-sided $p$-value of {p_against:.3f}.",
-        f"never exceeds {max(r['largest_rate'] or 0 for r in size.values()):.4f} in the new "
+        f"H1 is supported in {words[hits[0]]} of {fresh[FRESH[0]]['panels']} panels with moving "
+        f"conditions, in {words[hits[1]]} of {fresh[FRESH[1]]['panels']} with informative missing "
+        f"years and in {words[hits[2]]} of {fresh[FRESH[2]]['panels']} with random months",
+        f"with three in 110 the exact upper limit is {100 * fresh[FRESH[0]]['H1'][2]:.1f} percent",
+        f"The sum of $b_t$ is at most {most:.1f} in a panel without drift, against "
+        f"{squares.sum():.0f} in the holdout",
+        f"Zero drift is rejected in {100 * fresh[FRESH[0]]['drift_rejects_zero'][0]:.1f} and "
+        f"{100 * fresh[FRESH[1]]['drift_rejects_zero'][0]:.1f} percent of the panels",
+        f"never exceeds {max(r.get('largest_rate', 0.0) for r in size.values()):.4f} in the new "
         f"panels, against {min(rate.values()):.3f} or more in the returns",
+        f"however the revisions react to earlier errors, and the slopes kept by the test with the "
+        f"larger critical value run from {robust_set[0]:.2f} to {robust_set[1]:.2f}",
+        f"has a probability of at most {learn['worst case']['any']['registered']:.3f} however",
+        f"can bring the $p$-value above {learn['worst case']['any']['registered']:.3f}",
+        f"the slope is {january['slope']:.2f}, the nominal $p$-value "
+        f"{january['p_above_zero']:.4f} and its worst case "
+        f"{learn['worst case']['any']['january']:.3f}",
+        f"the worst case is {100 * learn['worst case']['any']['nominal']:.0f} percent in place of",
+        f"A critical value of {learn['robust critical value']:.2f} in place of 2.23",
+        f"varies by {100 * min(spread):.0f} to {100 * max(spread):.0f} percent around its median, "
+        f"and the nominal test rejects in "
+        f"{100 * drawn['registered']['nominal']['rate']:.1f} percent of {drawn['paths']:,} draws",
+        f"have a correlation of {np.mean(drawn['correlation']):.2f}",
+        f"is {100 * centred['holdout']['nominal']['size']:.1f} percent at a nominal 2.5, and "
+        f"{100 * centred['one of three']['nominal']['size']:.1f} percent if one year",
         f"in {signs['all']['positive']} of {signs['all']['months']} months, with a one-sided "
         f"$p$-value of {signs['all']['p']:.4f}",
         f"with a $p$-value of {signs['years, january revision']['p']:.3f}",
