@@ -147,7 +147,7 @@ def group_inference(
 
 
 def _solve_quadratic(lead: float, half: float, rest: float) -> tuple[tuple[float, float], ...]:
-    """The set where lead * x^2 - 2 * half * x + rest <= 0."""
+    """The set where lead * x^2 - 2 * half * x + rest <= 0, which can be a single point."""
     inf = float("inf")
     scale = max(abs(lead), abs(half), abs(rest))
     if scale == 0.0:
@@ -159,7 +159,11 @@ def _solve_quadratic(lead: float, half: float, rest: float) -> tuple[tuple[float
         root = rest / (2.0 * half)
         return ((root, inf),) if half > 0 else ((-inf, root),)
     disc = half * half - lead * rest
-    if disc <= 0:
+    if abs(disc) <= 4.0 * np.finfo(float).eps * max(half * half, abs(lead * rest)):
+        # The quadratic touches zero: one point if it opens upwards, every value if downwards.
+        point = float(half / lead)
+        return ((point, point),) if lead > 0 else ((-inf, inf),)
+    if disc < 0:
         return ((-inf, inf),) if lead < 0 else ()
     # The larger root in size first, then the other from the product, to avoid cancellation.
     big = half + np.copysign(np.sqrt(disc), half)

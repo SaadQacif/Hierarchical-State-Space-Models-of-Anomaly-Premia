@@ -180,3 +180,27 @@ def test_the_set_is_bounded_exactly_when_the_revisions_are_significant():
         assert found.estimate in found
         seen.add(found.bounded)
     assert seen == {True, False}
+
+
+@pytest.mark.parametrize("scale", [1e-12, 1.0, 1e9])
+def test_a_set_of_one_point_is_kept(scale):
+    """x^2 - 2 x + 1 <= 0 holds at one and nowhere else, and its negative holds everywhere."""
+    everywhere = ((-np.inf, np.inf),)
+    for point in (1.0, -3.0, 0.1, 1.0 / 3.0):
+        lead, half, rest = scale, scale * point, scale * point * point
+        ((low, high),) = _solve_quadratic(lead, half, rest)
+        assert low == high == pytest.approx(point, rel=1e-12)
+        assert _solve_quadratic(-lead, -half, -rest) == everywhere
+    assert _solve_quadratic(scale, 0.0, 0.0) == ((0.0, 0.0),)
+    assert _solve_quadratic(scale, scale, 1.001 * scale) == ()
+    (low, high), *more = _solve_quadratic(scale, scale, 0.999 * scale)
+    assert not more and low < 1.0 < high
+
+
+def test_terms_without_any_spread_give_the_slope_alone():
+    """If a = 0.4 b in every year, no other slope fits, and the set is that point."""
+    b = np.array([1.0, 2.0, 4.0, 3.0, 5.0])
+    found = group_inference(0.4 * b, b, np.arange(5))
+    for low, high in found.confidence.intervals:
+        assert low == pytest.approx(0.4, abs=1e-6) and high == pytest.approx(0.4, abs=1e-6)
+    assert len(found.confidence.intervals) == 1

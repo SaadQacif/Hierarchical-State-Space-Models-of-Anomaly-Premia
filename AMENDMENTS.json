@@ -1,0 +1,10 @@
+{
+ "frozen_commit": "3556060dd5fbabf49905f9b962384da3e446cfc6",
+ "files": {
+  "src/anomdrift/inference.py": {
+   "frozen_blob": "6b9d11d9ae61d86585ec6b3fb048e3735495b67c",
+   "current_blob": "6b6917b2d2c06c6e5bd166e81e60dfeb40214011",
+   "reason": "A confidence set that is a single point was returned as empty. No stored result has such a set."
+  }
+ }
+}
