@@ -18,7 +18,7 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: ruff check . && ruff format --check . && mypy
       - run: python -m pytest -q --cov --cov-report=term-missing --cov-fail-under=90
-      - run: python scripts/verify_freeze.py
+      - run: python scripts/verify_freeze.py && python scripts/compare_holdout.py --reference
   records:
     runs-on: ubuntu-24.04
     steps:
@@ -39,5 +39,5 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends poppler-utils
       - run: python scripts/paper_figures.py
-      - name: Every statement and every table row of the PDF follows from the stored results
+      - name: Numbers and tables of the paper follow from the stored results
         run: python scripts/check_paper.py

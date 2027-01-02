@@ -10,6 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
 
 from archive_records import pack, unpack  # noqa: E402
+from compare_holdout import Mismatch  # noqa: E402
 
 
 def small_archive(folder: Path) -> tuple[Path, Path]:
@@ -45,3 +46,19 @@ def test_a_newer_raw_file_is_not_overwritten(tmp_path):
     pack(raw, kept, {"study": ("a.py", 1), "draws.jsonl": ("b.py", 2)})
     assert json.loads((kept / "manifest.json").read_text())["files"]["draws.jsonl"]["rows"] == 2
     unpack(raw, kept)
+
+
+def test_a_manifest_that_hides_or_misdescribes_a_record_is_refused(tmp_path):
+    _, kept = small_archive(tmp_path)
+    path = kept / "manifest.json"
+    whole = path.read_text()
+    fewer = json.loads(whole)
+    del fewer["files"]["draws.jsonl"]
+    wrong = json.loads(whole)
+    wrong["files"]["draws.jsonl"]["rows"] = 7
+    away = json.loads(whole)
+    away["files"]["../draws.jsonl"] = away["files"].pop("draws.jsonl")
+    for changed, reason in ((fewer, "other files"), (wrong, "number of rows"), (away, "leaves")):
+        path.write_text(json.dumps(changed))
+        with pytest.raises(Mismatch, match=reason):
+            unpack(tmp_path / "again", kept)

@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.13"
+      - name: The stored result is the one on record
+        run: python scripts/compare_holdout.py --reference
       - name: The frozen commit in a folder of its own, with the locked versions
         run: |
           git worktree add ../frozen "$(python -c 'import json; print(json.load(open("results/holdout.json"))["provenance"]["commit"])')"

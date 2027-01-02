@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 import scipy
-from compare_holdout import TOLERANCE, differences
+from compare_holdout import TOLERANCE, Mismatch, differences, largest, need
 
 SUMMARIES = ("processes", "calibrated", "inference", "size")
 RAW, KEPT = Path("results/raw"), Path("results/records")
@@ -76,11 +76,18 @@ def pack(raw: Path = RAW, kept: Path = KEPT, sources: dict = SOURCES) -> dict:
 def unpack(raw: Path = RAW, kept: Path = KEPT) -> int:
     """Restore every record. A file that exists with other content is left alone and reported."""
     files = json.loads((kept / "manifest.json").read_text())["files"]
+    names = {about["record"] for about in files.values()}
+    need(names == {p.name for p in kept.glob("*.xz")}, "records and manifest name other files")
+    need(len(names) == len(files), "two files share a record")
     for name, about in files.items():
         content = lzma.decompress((kept / about["record"]).read_bytes())
         if digest(content) != about["sha256"]:
             raise SystemExit(f"{about['record']} does not have the recorded digest")
+        need(len(content) == about["bytes"], f"{name} does not have the recorded size")
+        rows = content.count(b"\n") if name.endswith(".jsonl") else 1
+        need(rows == about["rows"], f"{name} does not have the recorded number of rows")
         target = raw / name
+        need(raw.resolve() in target.resolve().parents, f"{name} leaves the folder of the records")
         if target.exists() and target.read_bytes() != content:
             raise SystemExit(f"{target} exists and differs from its record")
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -90,16 +97,17 @@ def unpack(raw: Path = RAW, kept: Path = KEPT) -> int:
 
 def compare(before: Path, after: Path = Path("results")) -> float:
     """Largest relative difference between two sets of summaries."""
+    need(before.is_dir() and not before.samefile(after), "a summary cannot confirm itself")
     worst = 0.0
     for name in SUMMARIES:
         old, new = (json.loads((folder / f"{name}.json").read_text()) for folder in (before, after))
-        place, gap = max(differences(old, new), key=lambda pair: pair[1])
+        place, gap = largest(differences(old, new))
         print(f"{name}: largest relative difference {gap:.1e} at {place}")
         worst = max(worst, gap)
     return worst
 
 
-if __name__ == "__main__":
+def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("step", choices=("pack", "unpack", "compare"))
     parser.add_argument("folder", nargs="?", type=Path)
@@ -108,5 +116,14 @@ if __name__ == "__main__":
         print(f"{len(pack()['files'])} records packed")
     elif args.step == "unpack":
         print(f"{unpack()} records restored, all digests agree")
-    elif compare(args.folder) > TOLERANCE:
-        raise SystemExit("the summaries do not follow from the records")
+    elif args.folder is None:
+        parser.error("compare needs a folder")
+    else:
+        need(compare(args.folder) <= TOLERANCE, "the summaries do not follow from the records")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Mismatch as error:
+        raise SystemExit(f"refused: {error}") from error

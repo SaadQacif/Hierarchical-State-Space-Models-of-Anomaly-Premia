@@ -61,12 +61,14 @@ exploratory:
 	$(PY) scripts/sign_test.py
 	$(PY) scripts/january_terms.py
 	$(PY) scripts/adaptive_size.py
+	$(PY) scripts/certified_bound.py --workers $(WORKERS)
 
 replication:
 	$(PY) replication/replicate.py
 
 verify:
 	$(PY) scripts/verify_freeze.py
+	$(PY) scripts/compare_holdout.py --reference
 
 records:
 	$(PY) scripts/archive_records.py unpack
