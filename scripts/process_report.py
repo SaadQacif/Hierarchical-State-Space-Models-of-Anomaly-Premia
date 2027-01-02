@@ -80,7 +80,7 @@ DRIFTLESS = ("constant", "common_shocks", "own_tails", "correlation", "volatilit
 
 
 def second_opinions(rows: list[dict], resampling) -> dict[str, np.ndarray]:
-    """H1 by the moving-block bootstrap and by the version that weights calm months more."""
+    """H1 by the moving-block bootstrap and by the precision-weighted version."""
     out: dict[str, list] = {"h1_bootstrap": [], "h1_weighted": []}
     for r in rows:
         x = np.multiply(r["drift_cross"], r["drift_count"])
@@ -289,7 +289,7 @@ def main() -> None:
         "",
         "### Secondary versions of the test of H1, one-sided 0.025",
         "",
-        "| Process | Yearly t | Moving-block bootstrap, 6 months | Calm months weighted more |",
+        "| Process | Yearly t | Moving-block bootstrap, 6 months | Precision-weighted |",
         "|---|---|---|---|",
         *(
             f"| {PROCESSES[n].note} | {share(s['h1'])} | {share(s['h1_bootstrap'])} "

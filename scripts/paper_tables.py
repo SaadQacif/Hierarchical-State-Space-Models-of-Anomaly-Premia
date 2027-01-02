@@ -153,7 +153,7 @@ def main_result() -> None:
             ]
         )
     head = ["Forecasts for", "Role", r"$\hat\beta$", r"95\% set", r"$p$, $\beta\le0$"]
-    head += [r"$p$, $\beta\le\frac12$", "Bootstrap set", "Weighted by calmness"]
+    head += [r"$p$, $\beta\le\frac12$", "Bootstrap set", "Precision-weighted"]
     table(
         "main",
         "llrlrrll",

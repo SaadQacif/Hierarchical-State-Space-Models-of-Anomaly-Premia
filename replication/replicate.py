@@ -355,9 +355,9 @@ def main() -> None:
     }
     record["agrees"] = bool(
         record["specific_share_agrees"]
-        and max(record["largest_gap"].values()) < 1e-4
+        and all(gap < 1e-4 for gap in record["largest_gap"].values())
         and abs(slope - record["stored_slope"]) < 1e-6
-        and all(v["is_a_maximum"] for v in optimum.values())
+        and all(v["no_gain_in_any_direction"] for v in optimum.values())
     )
     Path("results/replication.json").write_text(json.dumps(record, indent=1, default=float) + "\n")
     print(json.dumps(record, indent=1, default=float))
@@ -384,7 +384,7 @@ def local_optimum(dense: Dense, h: dict) -> dict:
             change[f"{label} x {factor}"] = dense.likelihood(moved) - here
     return {
         "largest_change": float(max(change.values())),
-        "is_a_maximum": bool(max(change.values()) < 0.0),
+        "no_gain_in_any_direction": bool(all(c < 0.0 for c in change.values())),
     }
 
 

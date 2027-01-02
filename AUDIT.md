@@ -1,8 +1,8 @@
 # Technical audit
 
-This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. Findings 1 to 20 rest on synthetic panels. Findings 21 to 23 come from returns up to December 2009, and the validation period, 2010 to 2014, was then run once without a change to the specification. The holdout was opened once, after the freeze. Findings 24 to 31 were added afterwards and leave the registered results as they are.
+This is a living record of deficiencies in the mathematics, the statistics and the numerics of the study, what was done about each, and what remains. It is updated with every change that touches one of its entries. Severity is high if the defect could change a confirmatory conclusion, medium if it could change a reported figure or an interpretation, and low otherwise. Findings 1 to 20 rest on synthetic panels. Findings 21 to 23 come from returns up to December 2009, and the validation period, 2010 to 2014, was then run once without a change to the specification. The holdout was opened once, after the freeze. Findings 24 to 35 were added afterwards and leave the registered results as they are.
 
-Last updated on 2 January 2027, after two reviews of the repository and the paper that followed the holdout run.
+Last updated on 2 January 2027, after three reviews of the repository and the paper that followed the holdout run.
 
 ## Summary
 
@@ -22,7 +22,7 @@ Last updated on 2 January 2027, after two reviews of the repository and the pape
 | 12 | Static model not guaranteed to be nested in the numerical optimum | medium | corrected |
 | 13 | No control of error across the four hypotheses | medium | corrected |
 | 14 | No independent check of the filter at full size | low | corrected |
-| 15 | Validity of the test under adaptive forecasts | medium | condition proved, exact test added, remaining error measured |
+| 15 | Validity of the test under adaptive forecasts | medium | conditions proved, worst case certified, exact test added, remaining error measured |
 | 16 | A search that starts at an optimum reported as not converged | low | corrected |
 | 17 | Too few synthetic panels to certify size, and none from a wrong model | medium | corrected |
 | 18 | Hyperparameters not estimated again each January in the simulations | medium | corrected |
@@ -39,6 +39,10 @@ Last updated on 2 January 2027, after two reviews of the repository and the pape
 | 29 | Population slope of some simulations assumed to be zero | medium | corrected, estimated from separate panels |
 | 30 | Raw simulation records outside the repository | low | archived with digests, checked on every push |
 | 31 | Holdout described without the limit of a reconstructed data set | low | corrected in the text |
+| 32 | Worst case of the yearly test computed without a bound on the numerical error | medium | corrected, certified upper bound |
+| 33 | Comparison of a rerun accepted values that are not finite and a result compared with itself | high | corrected, each failure tested |
+| 34 | Confidence set that is a single point returned as empty | low | corrected, recorded as an amendment |
+| 35 | Claims about the optimum and the likelihood ratio stronger than the evidence | low | corrected in the text |
 
 ## Findings
 
@@ -134,11 +138,11 @@ Evidence: `test_likelihood_equals_the_dense_gaussian_density`, `test_three_imple
 
 ### 15. Validity under adaptive forecasts
 
-The forecasts of a holdout year use the returns of earlier holdout years, so the yearly terms are not independent, and Giacomini and White (2006) need a limited window. Section 9 of `docs/theory.md` separates three null hypotheses and has four results. Proposition 12 shows when a test built for yearly means of zero also controls means that only add up to zero: with equal scales always, with unequal ones not, and with the scales of this holdout nearly so, with a size of 2.5 percent. Proposition 14 shows that the yearly $`t`$ test remains valid if the size of later revisions is settled by the history before the evaluation. Proposition 15 drops that condition and gives the sharp worst case over every way in which the size of a year's revision may depend on earlier errors. At the nominal critical value it is 19 percent, so the test is not valid for every forecaster that learns. At the statistic of the holdout it is 0.012, so H1 is supported at its level under any reaction. Proposition 13 gives a sign test that needs symmetric errors only. In the holdout revision and error agree in sign in 86 of 132 months ($`p = 0.0003`$) and, for the revision of 1 January against the average of the year, in 9 of 11 years ($`p = 0.033`$). The propositions also state what the pattern of missing months has to satisfy. These results were added after the holdout run and are checks, not registered tests.
+The forecasts of a holdout year use the returns of earlier holdout years, so the yearly terms are not independent, and Giacomini and White (2006) need a limited window. Section 9 of `docs/theory.md` separates three null hypotheses and has five results. Proposition 12 shows when a test built for yearly means of zero also controls means that only add up to zero: with equal scales always, with unequal ones not, and with the scales of this holdout nearly so, with a size of 2.5 percent. Proposition 14 shows that the yearly $`t`$ test remains valid if the size of later revisions is settled by the history before the evaluation. A long history does not bring this about. It settles hyperparameters that are estimated consistently, and a filter with a positive rate of drift keeps reacting to the latest years however long the history is. Proposition 16 gives the limit of that reaction and shows when it becomes harmless, which is when the memory of the filter is long compared with the evaluation or the cross-section is wide without a dominant direction. Proposition 15 drops all of these conditions and gives the sharp worst case over every way in which the size of a year's revision may depend on earlier errors. At the nominal critical value it is about 19 percent, so the test is not valid for every forecaster that learns. At the statistic of the holdout it is at most 0.013, so H1 is supported at its level under any reaction. Proposition 13 gives a sign test that needs symmetric errors only. In the holdout revision and error agree in sign in 86 of 132 months ($`p = 0.0003`$) and, for the revision of 1 January against the average of the year, in 9 of 11 years ($`p = 0.033`$). The propositions also state what the pattern of missing months has to satisfy. These results were added after the holdout run and are checks, not registered tests.
 
-The simulations measure what the limit argument leaves open. In the study of seventeen processes, run with version 0.4 of the specification, H1 is supported in 12 of 899 panels without drift, and the 95 percent sets hold the population slope in 95.9 percent of the panels over all processes. With half-lives of 20 and 7 years they hold it in 91.3 percent, so an interval that excludes one half by a small margin is described as borderline. Finding 24 has the rates for the frozen model.
+The simulations measure what these limits leave open. In the study of seventeen processes, run with version 0.4 of the specification, H1 is supported in 12 of 899 panels without drift, and the 95 percent sets hold the population slope in 95.9 percent of the panels over all processes. With half-lives of 20 and 7 years they hold it in 91.3 percent, so an interval that excludes one half by a small margin is described as borderline. Finding 24 has the rates for the frozen model.
 
-Evidence: `tests/test_adaptive.py`, `results/adaptive_size.json`, `results/january_terms.json`, `results/sign_test.json`. Remaining: the null is that the static error is centred given the past, yearly terms are taken as normal given the sizes of the months, and the registered terms meet the setting of Proposition 15 up to the learning within a year.
+Evidence: `tests/test_adaptive.py`, `results/adaptive_size.json`, `results/certified_bound.json`, `results/january_terms.json`, `results/sign_test.json`. Remaining: the null is that the static error is centred given the past, yearly terms are taken as normal given the sizes of the months, and the registered terms meet the setting of Proposition 15 up to the learning within a year.
 
 ### 16. Convergence flag
 
@@ -206,15 +210,15 @@ Evidence: `results/revision_parts.json`, whose parts add up to the stored terms 
 
 ### 26. Enforcement of the freeze
 
-`FREEZE.json` recorded the digests of the locked versions and of the development result, and the guard of the holdout did not compare them. Both matched when the holdout was run. The guard now refuses the run if either differs, and `scripts/verify_freeze.py` checks in continuous integration that the preregistration, the source, the lock file, the development result and the returns are the frozen ones, that the freeze precedes the run and the run its result, and that the log has one start and one end. The package source in `src` is the frozen one to this day. The guard is a restriction in software and not custody of the data by a third party.
+`FREEZE.json` recorded the digests of the locked versions and of the development result, and the guard of the holdout did not compare them. Both matched when the holdout was run. The guard now refuses the run if either differs, and `scripts/verify_freeze.py` checks in continuous integration that the preregistration, the lock file, the development result and the returns are the frozen ones, that the freeze precedes the run and the run its result, and that the log has one start and one end. The source that ran is the frozen one. The package in `src` differs from it in the one file that `AMENDMENTS.json` names (finding 34), and the check allows no other difference. The guard is a restriction in software and not custody of the data by a third party.
 
 Evidence: `tests/test_freeze.py`, the log of continuous integration. The actions used there are pinned by commit.
 
 ### 27. Reproduction of the holdout
 
-`replication/replicate.py` shares no code with the package and has no filter. From the published files it gives the same scaled returns, the same specific shares, the same likelihood ratios to nine digits and the same terms of the slope in all 132 months. It takes the hyperparameters from the stored result and confirms that they are maxima for 2015. A run of the frozen commit from a fresh clone with the locked versions repeats the stored result in every digit.
+`replication/replicate.py` shares no code with the package and has no filter. From the published files it gives the same scaled returns, the same specific shares, the same likelihood ratios to nine digits and the same terms of the slope in all 132 months. It takes the hyperparameters from the stored result and checks them for 2015 by local perturbations, one parameter at a time. None raises the likelihood. A run of the frozen commit from a fresh clone with the locked versions repeats the stored result in every digit.
 
-Evidence: `results/replication.json`. Remaining: both programs come from the same author, and the search for the hyperparameters was not written a second time.
+Evidence: `results/replication.json`. Remaining: both programs come from the same author, and the search for the hyperparameters was not written a second time, so a global optimum is supported by the several starting points of finding 12 and not proved.
 
 ### 28. Last step of the noise estimate
 
@@ -238,6 +242,28 @@ The documents called the holdout out of sample. It is pseudo out of sample: all 
 
 Remaining: no earlier vintage was examined, and no one outside the project has repeated the study.
 
+### 32. Certified worst case
+
+The worst case of Proposition 15 was found by solving its recursion on a grid, with interpolation and quadrature, and the printed figure could lie on either side of the true one. `scripts/certified_bound.py` now gives an upper bound that holds on any grid. Interpolation is replaced by a step function above the solution, quadrature by exact sums of normal probabilities, and the search over the scale by a bound on the second derivative. Section 9.3 of `docs/theory.md` has the argument. The bound at the statistic of the holdout is 1.23 percent and a strategy attains 1.17 percent in simulation, so the figure is enclosed. The critical value that holds 2.5 percent under any reaction is now 3.21 with a bound of 2.47 percent.
+
+Evidence: `results/certified_bound.json`, `tests/test_certified.py`, where the crossings are compared with direct evaluation, the bound of one step with numerical integration over the scale, the case of two years with a one-dimensional search, and the whole bound with simulated strategies. Remaining: rounding is covered by an allowance and an error analysis, not by interval arithmetic.
+
+### 33. Comparison of reruns
+
+`scripts/compare_holdout.py` is the program that decides whether a rerun repeats the holdout. It took the largest relative difference with a function that ignores values that are not numbers, so a result with such values passed, and a result compared with itself passed too. It now checks four things in order. The reference has the digests in `results/reference.json` and is the file of the commit that recorded the run. The other run is another run, with other files and another start. Its commit, source, returns, versions and log are right, whatever its numbers are. Both files have every expected field and row, every value is finite and of the right type, and the numbers agree to one part in a million. The comparison of the simulation summaries uses the same rules, and restoring the records refuses a manifest that omits a record or misstates its size or rows.
+
+Evidence: `tests/test_compare.py` and `tests/test_records.py` have a test for every failure named here.
+
+### 34. A confidence set of one point
+
+When the quadratic inequality of Proposition 9 holds at a single value the set is that value, and the program returned an empty set. The case needs moments without any spread at one slope, which no stored result has. The package now returns the point. The frozen commit, its run and its result are untouched. `AMENDMENTS.json` names the changed file with both digests, `scripts/verify_freeze.py` refuses any other difference, and it recomputes the registered tests with the amended package from the stored monthly scores and finds the same values.
+
+Evidence: `test_a_set_of_one_point_is_kept`, `test_terms_without_any_spread_give_the_slope_alone`, `tests/test_freeze.py`.
+
+### 35. Claims about the optimum and the likelihood ratio
+
+The text said that the second program confirms the hyperparameters as maxima. It moves one parameter at a time by two percent, which is a local check along the coordinates, and the text now says so. The null distribution of the likelihood ratio comes from panels simulated under the fitted static model. That calibrates the test and is not an exact guarantee in finite samples, which the paper now states. The abstract calls the holdout pseudo out-of-sample.
+
 ## Review before the freeze
 
 Six conditions were examined on 1 January 2027, before the holdout was opened.
@@ -255,7 +281,7 @@ The returns come from a release built on revised databases and not from the file
 
 ## Checks at the time of writing
 
-All 232 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and the process study were all run on the present code for the parts they use, and their tables are in `results`.
+All 312 tests pass, locally on Python 3.13 and in continuous integration on 3.11 and 3.13, and the linter reports nothing. The studies with 8,000 replications per process, 30 panels per missing-data pattern, 200 panels per row of the identification table and the process study were all run on the present code for the parts they use, and their tables are in `results`.
 
 ## Commit identifiers
 

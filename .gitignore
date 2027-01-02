@@ -6,16 +6,11 @@ __pycache__/
 .venv/
 /data/
 /results/raw/
-# the repository holds the paper as paper/main.pdf, its LaTeX sources are kept elsewhere
-paper/*.tex
-paper/*.bib
-paper/tables/
-paper/*.aux
-paper/*.log
-paper/*.out
-paper/*.bbl
-paper/*.blg
-paper/*.fls
-paper/*.fdb_latexmk
+# The paper is published as paper/main.pdf with its figures. Everything else stays local.
+/paper/*
+!/paper/main.pdf
+!/paper/figures/
+*.tex
+*.bib
 .coverage
 /process_rows_from_*.zip

@@ -36,6 +36,11 @@ def load(name: str) -> dict:
     return json.loads(Path(f"results/{name}.json").read_text())
 
 
+def upward(value: float, digits: int = 3) -> str:
+    """An upper bound is rounded up."""
+    return f"{math.ceil(value * 10**digits) / 10**digits:.{digits}f}"
+
+
 def claims() -> list[str]:
     dev, val, hold = (load(p) for p in ("development", "validation", "holdout"))
     versions, drift, paths = load("ablations_holdout"), load("drift_test"), load("paths")
@@ -53,7 +58,11 @@ def claims() -> list[str]:
     false = sum(float(r["h1"]) > 0 for r in quiet)
     assert signs["years, january revision"]["positive"] == 9
     learn, january = load("adaptive_size"), load("january_terms")
-    robust_set, drawn = learn["robust set"]["registered"][0], learn["simulated"]
+    sure, drawn = load("certified_bound"), learn["simulated"]
+    robust_set, top = (
+        sure["sets"]["registered"][0],
+        {k: v["bound"] for k, v in sure["bounds"].items()},
+    )
     spread, centred = drawn["sd of log scale"][1:], learn["means that add up to zero"]
     size = load("size")
     held, still = size["held, moving conditions"], size["held, model noise"]
@@ -133,7 +142,7 @@ def claims() -> list[str]:
         "model at {} and {} percent".format(*haircuts),
         f"the slope is {first['slope']:.2f} with a confidence set from {low:.2f} to {high:.2f}",
         f"with a $p$-value of {first['p_above_zero']:.4f}",
-        f"calm months has a slope of {hold['weighted']['slope']:.2f}",
+        f"its estimated precision, gives a slope of {hold['weighted']['slope']:.2f}",
         f"the slope lies between {min(slopes):.2f} and {max(slopes):.2f}",
         f"differ by {hold['joint_difference']['mean']:.4f} per return and month in favour of the "
         f"drifting model, with a one-sided $p$-value of "
@@ -164,20 +173,25 @@ def claims() -> list[str]:
         f"years and in {words[hits[2]]} of {fresh[FRESH[2]]['panels']} with random months",
         f"with three in 110 the exact upper limit is {100 * fresh[FRESH[0]]['H1'][2]:.1f} percent",
         f"The sum of $b_t$ is at most {most:.1f} in a panel without drift, against "
-        f"{squares.sum():.0f}",
+        f"{squares.sum():.0f} in the holdout",
         f"Zero drift is rejected in {100 * fresh[FRESH[0]]['drift_rejects_zero'][0]:.1f} and "
         f"{100 * fresh[FRESH[1]]['drift_rejects_zero'][0]:.1f} percent of the panels",
         f"never exceeds {max(r.get('largest_rate', 0.0) for r in size.values()):.4f} in the new "
         f"panels, against {min(rate.values()):.3f} or more in the returns",
         f"however the revisions react to earlier errors, and the slopes kept by the test with the "
         f"larger critical value run from {robust_set[0]:.2f} to {robust_set[1]:.2f}",
-        f"has a probability of at most {learn['worst case']['any']['registered']:.3f} however",
-        f"can bring the $p$-value above {learn['worst case']['any']['registered']:.3f}",
+        f"has a probability of at most {upward(top['registered'])} however",
+        f"can bring the $p$-value above {upward(top['registered'])}",
         f"the slope is {january['slope']:.2f}, the nominal $p$-value "
-        f"{january['p_above_zero']:.4f} and its worst case "
-        f"{learn['worst case']['any']['january']:.3f}",
-        f"the worst case is {100 * learn['worst case']['any']['nominal']:.0f} percent in place of",
-        f"A critical value of {learn['robust critical value']:.2f} in place of 2.23",
+        f"{january['p_above_zero']:.4f} and its worst case at most {upward(top['january'])}",
+        f"worst case is about {100 * sure['bounds']['nominal']['attained'][0]:.0f} percent in "
+        "place of",
+        f"A critical value of {sure['bounds']['robust']['statistic']:.2f} in place of 2.23",
+        f"With {sure['cells']:,} cells the bound at the statistic of the holdout is "
+        f"{upward(100 * top['registered'], 2)} percent. A strategy attains "
+        f"{100 * sure['bounds']['registered']['attained'][0]:.2f} percent",
+        f"At the critical value {sure['bounds']['robust']['statistic']:.2f} the bound is "
+        f"{upward(100 * top['robust'], 2)} percent",
         f"varies by {100 * min(spread):.0f} to {100 * max(spread):.0f} percent around its median, "
         f"and the nominal test rejects in "
         f"{100 * drawn['registered']['nominal']['rate']:.1f} percent of {drawn['paths']:,} draws",

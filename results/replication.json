@@ -60,11 +60,11 @@
  "optimum_2015": {
   "static": {
    "largest_change": -0.0009573694660502952,
-   "is_a_maximum": true
+   "no_gain_in_any_direction": true
   },
   "drift": {
    "largest_change": -0.003962704180594301,
-   "is_a_maximum": true
+   "no_gain_in_any_direction": true
   }
  },
  "agrees": true
