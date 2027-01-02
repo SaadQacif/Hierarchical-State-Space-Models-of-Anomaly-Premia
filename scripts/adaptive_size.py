@@ -18,13 +18,12 @@ import json
 from pathlib import Path
 
 import numpy as np
-from scipy.optimize import brentq, minimize
+from scipy.optimize import minimize
 from scipy.stats import norm
 from scipy.stats import t as student
 
 from anomdrift.criterion import compress
 from anomdrift.data import build, fetch, read_returns
-from anomdrift.inference import group_inference
 from anomdrift.metadata import signal_doc
 from anomdrift.model import Filter, Hyper
 from anomdrift.noise import estimate_noise
@@ -90,11 +89,6 @@ def free_game(critical: float, years: int = YEARS, points: int = 801, choices: i
         policy.append(scales[np.argmax(table, axis=0)])
         value = table.max(axis=0)
     return float(0.5 * (np.interp(1.0, u, value) + np.interp(-1.0, u, value))), u, policy
-
-
-def robust_critical(level: float, years: int = YEARS) -> float:
-    """Critical value with a worst case of ``level`` under free predictable scales."""
-    return float(brentq(lambda c: free_game(c, years)[0] - level, 2.0, 6.0, xtol=1e-3))
 
 
 def _last_step(total: np.ndarray, square: np.ndarray, scale: float, limit: float) -> np.ndarray:
@@ -235,13 +229,6 @@ def centred_years(scale: np.ndarray, critical: float, starts: int = 12) -> dict:
     return {"size": -loss(best, fresh), "at zero": -loss(0.0 * best, fresh), "mean": list(best)}
 
 
-def kept(a: np.ndarray, b: np.ndarray, critical: float) -> list[list[float]]:
-    """Slopes at which the t statistic of a - slope * b lies within the critical value."""
-    level = 1.0 - 2.0 * float(student.sf(critical, a.size - 1))
-    found = group_inference(a, b, np.arange(a.size), level)
-    return [list(pair) for pair in found.confidence.intervals]
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--paths", type=int, default=PATHS)
@@ -254,11 +241,9 @@ def main() -> None:
     }
     limits = {"nominal": float(student.isf(LEVEL, YEARS - 1))}
     limits |= {k: float(t_statistic(a[None])[0]) for k, (a, _) in terms.items()}
-    robust = robust_critical(LEVEL)
-    out: dict = {"statistic": limits, "robust critical value": robust}
+    out: dict = {"statistic": limits}
     out["p"] = {k: float(student.sf(c, YEARS - 1)) for k, c in limits.items()}
     out["worst case"] = {"any": {k: free_game(c)[0] for k, c in limits.items()}}
-    out["robust set"] = {k: kept(a, b, robust) for k, (a, b) in terms.items()}
     print(json.dumps(out, indent=1), flush=True)
     for ratio in RATIOS:
         out["worst case"][str(ratio)] = {k: worst_case(c, ratio) for k, c in limits.items()}
@@ -268,7 +253,7 @@ def main() -> None:
         name: {k: centred_years(s, limits[k]) for k in ("nominal", "registered")}
         for name, s in (("equal", 0 * scale + 1), ("holdout", scale), ("one of three", uneven))
     }
-    print(json.dumps({k: out[k] for k in list(out)[3:]}, indent=1), flush=True)
+    print(json.dumps({k: out[k] for k in list(out)[2:]}, indent=1), flush=True)
     drawn = simulate(args.paths)
     ratio = drawn["scale"] / np.median(drawn["scale"], axis=0)
     out["simulated"] = {

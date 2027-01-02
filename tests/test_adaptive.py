@@ -148,3 +148,45 @@ def test_information_with_unknown_means_is_the_efficient_one(years, ratio):
     assert contrasts < efficient
     if years == 3:
         assert (round(efficient, 6), round(contrasts, 6)) == (2.277778, 2.222222)
+
+
+def weight_of_the_last_years(history, years, signal, rate):
+    """Variance, given the history, of drifting minus static forecast after ``years`` more."""
+    phi, variance, weights = np.exp(-rate), signal, np.zeros(years)
+    for a in range(history + years):
+        gain = variance / (variance + 1.0)
+        variance = phi**2 * (1.0 - gain) * variance + (1.0 - phi**2) * signal
+        if a >= history:
+            weights *= phi * (1.0 - gain)
+            weights[a - history] = phi * gain
+    static = signal / (1.0 + (history + years) * signal)
+    return np.sum((weights - static) ** 2), gain
+
+
+@pytest.mark.parametrize("years", [1, 5, 11])
+def test_a_long_history_does_not_settle_the_revision(years):
+    """Proposition 16 (i), at a half-life of 25 years."""
+    rate = np.log(2.0) / 25.0
+    found = [weight_of_the_last_years(h, years, 0.5, rate) for h in (50, 500, 20_000)]
+    gain, phi = found[-1][1], np.exp(-rate)
+    limit = (phi * gain) ** 2 * np.sum((phi * (1.0 - gain)) ** (2.0 * np.arange(years)))
+    assert found[-1][0] == pytest.approx(limit, rel=5e-3)
+    assert found[-1][0] > 0.9 * found[1][0] > 0.0
+    # With the rate going to zero as the history grows, it does settle.
+    slow = [weight_of_the_last_years(h, years, 0.5, 1.0 / h)[0] for h in (50, 500, 20_000)]
+    assert slow[2] < 0.05 * slow[0]
+
+
+def test_a_wide_cross_section_settles_the_scale():
+    """Proposition 16 (ii): the bound holds, and both sides fall with the number of modes."""
+    rng, spread = np.random.default_rng(8), []
+    for modes in (1, 10, 100, 1000):
+        q, r = rng.uniform(0.5, 1.5, modes), rng.uniform(0.5, 1.5, modes)
+        m = rng.standard_normal(modes)
+        square = (m + np.sqrt(r) * rng.standard_normal((4000, modes))) ** 2 @ q
+        mean = np.sum(q * (m**2 + r))
+        bound = 4.0 * np.max(q * r) / mean
+        assert np.var(square) / mean**2 < 1.1 * bound
+        assert np.mean(square) == pytest.approx(mean, rel=0.1)
+        spread.append(np.std(np.log(square)))
+    assert spread == sorted(spread, reverse=True) and spread[-1] < 0.06 < 0.8 < spread[0]
